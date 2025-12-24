@@ -1,0 +1,20 @@
+version: "3.8"
+
+services:
+  ntopng-ha-bridge:
+    container_name: ntopng-ha-bridge
+    build: .
+    restart: unless-stopped
+    environment:
+      - NTOPNG_URL=${NTOPNG_URL:-https://localhost:3000}
+      - NTOPNG_TOKEN=${NTOPNG_TOKEN}
+      - NTOPNG_IFID=${NTOPNG_IFID:-0}
+      - NTOPNG_VERIFY_SSL=${NTOPNG_VERIFY_SSL:-false}
+      - HA_MQTT_BROKER=${HA_MQTT_BROKER:-homeassistant.local}
+      - HA_MQTT_PORT=${HA_MQTT_PORT:-1883}
+      - HA_MQTT_USER=${HA_MQTT_USER:-ntopng-ha-bridge}
+      - HA_MQTT_PASS=${HA_MQTT_PASS}
+      - POLL_INTERVAL_SECONDS=${POLL_INTERVAL_SECONDS:-60}
+      - DEBUG_MODE=${DEBUG_MODE:-false}
+    volumes:
+      - /etc/localtime:/etc/localtime:ro

@@ -1,0 +1,138 @@
+# Example Home Assistant Dashboard for ntopng-ha-bridge
+# Add this to your dashboard configuration
+
+type: vertical-stack
+cards:
+  # Header Card
+  - type: markdown
+    content: |
+      ## Network Monitor
+      Real-time network statistics from ntopng
+
+  # Main Stats
+  - type: horizontal-stack
+    cards:
+      - type: gauge
+        entity: sensor.ntopng_wan_monitor_throughput
+        name: Throughput
+        unit: Mbps
+        min: 0
+        max: 1000
+        needle: true
+        severity:
+          green: 0
+          yellow: 500
+          red: 800
+
+      - type: entity
+        entity: sensor.ntopng_wan_monitor_active_hosts
+        name: Active Hosts
+        icon: mdi:devices
+
+      - type: entity
+        entity: sensor.ntopng_wan_monitor_active_flows
+        name: Active Flows
+        icon: mdi:swap-horizontal
+
+  # Detailed Stats
+  - type: entities
+    title: Network Statistics
+    entities:
+      - entity: sensor.ntopng_wan_monitor_throughput
+        name: Network Throughput
+        secondary_info: attribute
+        attribute: formatted
+
+      - entity: sensor.ntopng_wan_monitor_bytes_total
+        name: Total Bytes
+        secondary_info: attribute
+        attribute: formatted
+
+      - entity: sensor.ntopng_wan_monitor_packets
+        name: Total Packets
+
+      - entity: sensor.ntopng_wan_monitor_drops
+        name: Packet Drops
+        secondary_info: attribute
+        attribute: drop_rate
+
+  # Host Tracking
+  - type: entities
+    title: Host Statistics
+    entities:
+      - entity: sensor.ntopng_wan_monitor_active_hosts
+        name: Active Hosts
+
+      - entity: sensor.ntopng_wan_monitor_local_hosts
+        name: Local Hosts
+
+      - entity: sensor.ntopng_wan_monitor_active_flows
+        name: Active Flows
+
+  # Alerts
+  - type: conditional
+    conditions:
+      - entity: sensor.ntopng_wan_monitor_engaged_alerts
+        state_not: "0"
+    card:
+      type: entity
+      entity: sensor.ntopng_wan_monitor_engaged_alerts
+      name: Active Alerts
+      icon: mdi:alert-circle
+      icon_color: red
+
+  # Bridge Status (Diagnostic)
+  - type: entities
+    title: Bridge Status
+    show_header_toggle: false
+    entities:
+      - entity: sensor.ntopng_wan_monitor_bridge_uptime
+        name: Bridge Uptime
+        secondary_info: attribute
+        attribute: ntopng_interface
+
+---
+# Alternative: Simple Glance Card
+
+type: glance
+title: Network Overview
+entities:
+  - entity: sensor.ntopng_wan_monitor_throughput
+    name: Throughput
+  - entity: sensor.ntopng_wan_monitor_active_hosts
+    name: Hosts
+  - entity: sensor.ntopng_wan_monitor_active_flows
+    name: Flows
+  - entity: sensor.ntopng_wan_monitor_engaged_alerts
+    name: Alerts
+
+---
+# Automation Example: Alert on High Traffic
+
+automation:
+  - alias: "Network: High Traffic Alert"
+    trigger:
+      - platform: numeric_state
+        entity_id: sensor.ntopng_wan_monitor_throughput
+        above: 800000000  # 800 Mbps in bits/s
+        for:
+          minutes: 5
+    action:
+      - service: notify.mobile_app
+        data:
+          title: "High Network Traffic"
+          message: "Network throughput has exceeded 800 Mbps for 5 minutes"
+
+  - alias: "Network: Alert Count Changed"
+    trigger:
+      - platform: state
+        entity_id: sensor.ntopng_wan_monitor_engaged_alerts
+    condition:
+      - condition: numeric_state
+        entity_id: sensor.ntopng_wan_monitor_engaged_alerts
+        above: 0
+    action:
+      - service: notify.mobile_app
+        data:
+          title: "ntopng Alert"
+          message: "{{ states('sensor.ntopng_wan_monitor_engaged_alerts') }} active alerts in ntopng"
