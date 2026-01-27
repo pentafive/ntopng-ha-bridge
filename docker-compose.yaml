@@ -7,7 +7,8 @@ services:
     restart: unless-stopped
     environment:
       - NTOPNG_URL=${NTOPNG_URL:-https://localhost:3000}
-      - NTOPNG_TOKEN=${NTOPNG_TOKEN}
+      - NTOPNG_USERNAME=${NTOPNG_USERNAME:-admin}
+      - NTOPNG_PASSWORD=${NTOPNG_PASSWORD}
       - NTOPNG_IFID=${NTOPNG_IFID:-0}
       - NTOPNG_VERIFY_SSL=${NTOPNG_VERIFY_SSL:-false}
       - HA_MQTT_BROKER=${HA_MQTT_BROKER:-homeassistant.local}

@@ -30,7 +30,8 @@ print("--- Loading Configuration ---")
 
 # --- ntopng Server Settings ---
 NTOPNG_URL = os.environ.get("NTOPNG_URL", "https://localhost:3000")
-NTOPNG_TOKEN = os.environ.get("NTOPNG_TOKEN", "")
+NTOPNG_USERNAME = os.environ.get("NTOPNG_USERNAME", "admin")
+NTOPNG_PASSWORD = os.environ.get("NTOPNG_PASSWORD", "")
 NTOPNG_IFID = os.environ.get("NTOPNG_IFID", "0")
 NTOPNG_VERIFY_SSL = os.environ.get("NTOPNG_VERIFY_SSL", "false").lower() == "true"
 
@@ -117,20 +118,16 @@ def ntopng_get(endpoint):
     """
     Make a GET request to ntopng REST API.
 
-    Uses token-based authentication via Authorization header.
+    Uses HTTP Basic Authentication.
     Handles self-signed certificates based on NTOPNG_VERIFY_SSL setting.
     """
     url = f"{NTOPNG_URL}{endpoint}"
-    headers = {
-        "Authorization": f"Token {NTOPNG_TOKEN}",
-        "Content-Type": "application/json"
-    }
 
     try:
         debug_log(f"API request: {url}")
         response = requests.get(
             url,
-            headers=headers,
+            auth=(NTOPNG_USERNAME, NTOPNG_PASSWORD),
             verify=NTOPNG_VERIFY_SSL,
             timeout=30
         )
@@ -596,8 +593,8 @@ def main():
         sys.exit(0)
 
     # Validate configuration
-    if not NTOPNG_TOKEN:
-        print("ERROR: NTOPNG_TOKEN environment variable is required")
+    if not NTOPNG_PASSWORD:
+        print("ERROR: NTOPNG_PASSWORD environment variable is required")
         sys.exit(1)
 
     # Connect to MQTT broker

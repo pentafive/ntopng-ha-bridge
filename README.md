@@ -152,12 +152,11 @@ When adding the integration, you'll need:
 
 ### Docker Bridge Environment Variables
 
-> **Note:** The Docker bridge currently uses token authentication. For the HACS integration, use username/password (Basic Auth).
-
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `NTOPNG_URL` | ntopng server URL | `https://localhost:3000` |
-| `NTOPNG_TOKEN` | API authentication token | (required) |
+| `NTOPNG_USERNAME` | ntopng username | `admin` |
+| `NTOPNG_PASSWORD` | ntopng password | (required) |
 | `NTOPNG_IFID` | Interface ID to monitor | `0` |
 | `NTOPNG_VERIFY_SSL` | Verify SSL certificate | `false` |
 | `HA_MQTT_BROKER` | MQTT broker hostname | `homeassistant.local` |
