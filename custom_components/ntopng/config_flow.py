@@ -8,9 +8,13 @@ from urllib.parse import urlparse
 
 import aiohttp
 import voluptuous as vol
-from homeassistant.config_entries import ConfigEntry, ConfigFlow, OptionsFlow
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlow,
+)
 from homeassistant.core import callback
-from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (
@@ -56,6 +60,7 @@ class NtopngConfigFlow(ConfigFlow, domain=DOMAIN):
         self._token: str = ""
         self._verify_ssl: bool = DEFAULT_VERIFY_SSL
         self._interfaces: list[dict] = []
+        self._reconfig_entry: ConfigEntry | None = None
 
     async def _async_test_connection(
         self, url: str, token: str, verify_ssl: bool
@@ -70,29 +75,53 @@ class NtopngConfigFlow(ConfigFlow, domain=DOMAIN):
             "Content-Type": "application/json",
         }
 
+        info_url = f"{url}{API_NTOPNG_INFO}"
+        interfaces_url = f"{url}{API_INTERFACES}"
+
         try:
             session = async_get_clientsession(self.hass, verify_ssl=verify_ssl)
 
+            _LOGGER.debug("Testing ntopng connection: %s", info_url)
+
             # Test basic connectivity
             async with session.get(
-                f"{url}{API_NTOPNG_INFO}",
+                info_url,
                 headers=headers,
                 ssl=verify_ssl if verify_ssl else False,
                 timeout=aiohttp.ClientTimeout(total=15),
             ) as response:
-                if response.status != 200:
-                    return False, f"HTTP error {response.status}", []
+                _LOGGER.debug("ntopng info response status: %s", response.status)
 
-                data = await response.json()
+                if response.status == 401:
+                    return False, "Invalid API token (401 Unauthorized)", []
+
+                if response.status == 404:
+                    return (
+                        False,
+                        f"API endpoint not found (404). Tried: {info_url}. "
+                        "Ensure ntopng 4.2+ with REST API v2 enabled.",
+                        [],
+                    )
+
+                if response.status != 200:
+                    return False, f"HTTP error {response.status} from {info_url}", []
+
+                try:
+                    data = await response.json()
+                except Exception as err:
+                    return False, f"Invalid JSON response: {err}", []
+
                 if data.get("rc", -1) != 0:
                     rc_str = data.get("rc_str", "Unknown error")
-                    return False, f"API error: {rc_str}", []
+                    return False, f"ntopng API error: {rc_str}", []
 
                 version = data.get("rsp", {}).get("version", "unknown")
+                _LOGGER.info("Connected to ntopng %s at %s", version, url)
 
             # Fetch interfaces
+            _LOGGER.debug("Fetching interfaces: %s", interfaces_url)
             async with session.get(
-                f"{url}{API_INTERFACES}",
+                interfaces_url,
                 headers=headers,
                 ssl=verify_ssl if verify_ssl else False,
                 timeout=aiohttp.ClientTimeout(total=15),
@@ -102,12 +131,19 @@ class NtopngConfigFlow(ConfigFlow, domain=DOMAIN):
                     if data.get("rc") == 0:
                         interfaces = data.get("rsp", [])
                         if isinstance(interfaces, list):
+                            _LOGGER.debug("Found %d interfaces", len(interfaces))
                             return True, f"Connected to ntopng {version}", interfaces
 
             return True, f"Connected to ntopng {version}", []
 
+        except aiohttp.ClientConnectorCertificateError as err:
+            return (
+                False,
+                f"SSL certificate error: {err}. Try disabling 'Verify SSL'.",
+                [],
+            )
         except aiohttp.ClientConnectorError as err:
-            return False, f"Connection failed: {err}", []
+            return False, f"Connection failed to {url}: {err}", []
         except aiohttp.ClientError as err:
             return False, f"Connection error: {err}", []
         except Exception as err:
@@ -116,9 +152,10 @@ class NtopngConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    ) -> ConfigFlowResult:
         """Handle the initial step - server configuration."""
         errors: dict[str, str] = {}
+        description_placeholders: dict[str, str] = {}
 
         if user_input is not None:
             url = user_input.get(CONF_URL, "").strip()
@@ -138,6 +175,7 @@ class NtopngConfigFlow(ConfigFlow, domain=DOMAIN):
 
                 if not success:
                     errors["base"] = "cannot_connect"
+                    description_placeholders["error_detail"] = message
                     _LOGGER.error("ntopng connection test failed: %s", message)
                 else:
                     self._url = url
@@ -171,11 +209,12 @@ class NtopngConfigFlow(ConfigFlow, domain=DOMAIN):
                 }
             ),
             errors=errors,
+            description_placeholders=description_placeholders,
         )
 
     async def async_step_interface(
         self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    ) -> ConfigFlowResult:
         """Handle interface selection step."""
         if user_input is not None:
             interface_id = user_input.get(CONF_INTERFACE_ID, DEFAULT_INTERFACE_ID)
@@ -211,11 +250,26 @@ class NtopngConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def _async_create_entry(
         self, interface_id: int, interface_name: str
-    ) -> FlowResult:
+    ) -> ConfigFlowResult:
         """Create the config entry."""
         # Generate unique ID from URL + interface
         parsed = urlparse(self._url)
         unique_id = f"{parsed.netloc}_{interface_id}"
+
+        # Handle reconfigure - update existing entry
+        if self._reconfig_entry:
+            self.hass.config_entries.async_update_entry(
+                self._reconfig_entry,
+                title=f"ntopng - {interface_name}",
+                data={
+                    CONF_URL: self._url,
+                    CONF_TOKEN: self._token,
+                    CONF_INTERFACE_ID: interface_id,
+                    CONF_VERIFY_SSL: self._verify_ssl,
+                },
+            )
+            await self.hass.config_entries.async_reload(self._reconfig_entry.entry_id)
+            return self.async_abort(reason="reconfigure_successful")
 
         await self.async_set_unique_id(unique_id)
         self._abort_if_unique_id_configured()
@@ -228,6 +282,83 @@ class NtopngConfigFlow(ConfigFlow, domain=DOMAIN):
                 CONF_INTERFACE_ID: interface_id,
                 CONF_VERIFY_SSL: self._verify_ssl,
             },
+        )
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Handle reconfiguration of an existing entry."""
+        self._reconfig_entry = self.hass.config_entries.async_get_entry(
+            self.context["entry_id"]
+        )
+
+        if self._reconfig_entry is None:
+            return self.async_abort(reason="reconfigure_failed")
+
+        errors: dict[str, str] = {}
+        description_placeholders: dict[str, str] = {}
+
+        if user_input is not None:
+            url = user_input.get(CONF_URL, "").strip()
+            token = user_input.get(CONF_TOKEN, "").strip()
+            verify_ssl = user_input.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL)
+
+            # Validate URL
+            if error := validate_url(url):
+                errors["base"] = error
+            elif not token:
+                errors["base"] = "token_required"
+            else:
+                # Test connection
+                success, message, interfaces = await self._async_test_connection(
+                    url, token, verify_ssl
+                )
+
+                if not success:
+                    errors["base"] = "cannot_connect"
+                    description_placeholders["error_detail"] = message
+                    _LOGGER.error("ntopng reconfigure connection test failed: %s", message)
+                else:
+                    self._url = url
+                    self._token = token
+                    self._verify_ssl = verify_ssl
+                    self._interfaces = interfaces
+
+                    if interfaces and len(interfaces) > 1:
+                        # Multiple interfaces - let user choose
+                        return await self.async_step_interface()
+                    elif interfaces:
+                        # Single interface - use it
+                        interface = interfaces[0]
+                        return await self._async_create_entry(
+                            interface.get("ifid", DEFAULT_INTERFACE_ID),
+                            interface.get("name", interface.get("ifname", "unknown")),
+                        )
+                    else:
+                        # No interfaces found - use default
+                        return await self._async_create_entry(
+                            DEFAULT_INTERFACE_ID, "Default"
+                        )
+
+        # Pre-fill with existing config
+        existing_data = self._reconfig_entry.data
+
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_URL, default=existing_data.get(CONF_URL, "https://")
+                    ): str,
+                    vol.Required(CONF_TOKEN, default=""): str,
+                    vol.Optional(
+                        CONF_VERIFY_SSL,
+                        default=existing_data.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL),
+                    ): bool,
+                }
+            ),
+            errors=errors,
+            description_placeholders=description_placeholders,
         )
 
     @staticmethod
@@ -246,7 +377,7 @@ class NtopngOptionsFlow(OptionsFlow):
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    ) -> ConfigFlowResult:
         """Manage the options."""
         if user_input is not None:
             return self.async_create_entry(title="", data=user_input)

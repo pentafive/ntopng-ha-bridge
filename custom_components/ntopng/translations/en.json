@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Connect to ntopng",
-        "description": "Enter your ntopng server details and API token.",
+        "description": "Enter your ntopng server details and API token.\n\n{error_detail}",
         "data": {
           "url": "ntopng URL",
           "token": "API Token",
@@ -21,17 +21,33 @@
         "data": {
           "interface_id": "Network Interface"
         }
+      },
+      "reconfigure": {
+        "title": "Reconfigure ntopng",
+        "description": "Update your ntopng connection settings.\n\n{error_detail}",
+        "data": {
+          "url": "ntopng URL",
+          "token": "API Token (re-enter to update)",
+          "verify_ssl": "Verify SSL certificate"
+        },
+        "data_description": {
+          "url": "The URL of your ntopng server (e.g., https://192.168.1.1:3000)",
+          "token": "API token from ntopng Settings → Users",
+          "verify_ssl": "Disable for self-signed certificates"
+        }
       }
     },
     "error": {
-      "cannot_connect": "Failed to connect to ntopng. Check URL and token.",
+      "cannot_connect": "Failed to connect to ntopng. Check URL and token. See logs for details.",
       "url_required": "URL is required",
       "invalid_url": "Invalid URL format",
       "invalid_url_scheme": "URL must start with http:// or https://",
       "token_required": "API token is required"
     },
     "abort": {
-      "already_configured": "This ntopng interface is already configured"
+      "already_configured": "This ntopng interface is already configured",
+      "reconfigure_successful": "Configuration updated successfully",
+      "reconfigure_failed": "Failed to reconfigure - entry not found"
     }
   },
   "options": {
