@@ -21,9 +21,10 @@ from .const import (
     API_INTERFACES,
     API_NTOPNG_INFO,
     CONF_INTERFACE_ID,
+    CONF_PASSWORD,
     CONF_SCAN_INTERVAL,
-    CONF_TOKEN,
     CONF_URL,
+    CONF_USERNAME,
     CONF_VERIFY_SSL,
     DEFAULT_INTERFACE_ID,
     DEFAULT_SCAN_INTERVAL,
@@ -57,26 +58,25 @@ class NtopngConfigFlow(ConfigFlow, domain=DOMAIN):
     def __init__(self) -> None:
         """Initialize the config flow."""
         self._url: str = ""
-        self._token: str = ""
+        self._username: str = ""
+        self._password: str = ""
         self._verify_ssl: bool = DEFAULT_VERIFY_SSL
         self._interfaces: list[dict] = []
         self._reconfig_entry: ConfigEntry | None = None
 
     async def _async_test_connection(
-        self, url: str, token: str, verify_ssl: bool
+        self, url: str, username: str, password: str, verify_ssl: bool
     ) -> tuple[bool, str, list[dict]]:
         """Test connection to ntopng and fetch interfaces.
 
         Returns (success, message, interfaces).
         """
         url = url.rstrip("/")
-        headers = {
-            "Authorization": f"Token {token}",
-            "Content-Type": "application/json",
-        }
-
         info_url = f"{url}{API_NTOPNG_INFO}"
         interfaces_url = f"{url}{API_INTERFACES}"
+
+        # Create Basic Auth
+        auth = aiohttp.BasicAuth(username, password)
 
         try:
             session = async_get_clientsession(self.hass, verify_ssl=verify_ssl)
@@ -86,20 +86,20 @@ class NtopngConfigFlow(ConfigFlow, domain=DOMAIN):
             # Test basic connectivity
             async with session.get(
                 info_url,
-                headers=headers,
+                auth=auth,
                 ssl=verify_ssl if verify_ssl else False,
                 timeout=aiohttp.ClientTimeout(total=15),
             ) as response:
                 _LOGGER.debug("ntopng info response status: %s", response.status)
 
                 if response.status == 401:
-                    return False, "Invalid API token (401 Unauthorized)", []
+                    return False, "Invalid username or password (401 Unauthorized)", []
 
                 if response.status == 404:
                     return (
                         False,
                         f"API endpoint not found (404). Tried: {info_url}. "
-                        "Ensure ntopng 4.2+ with REST API v2 enabled.",
+                        "Ensure ntopng 4.2+ with REST API v2.",
                         [],
                     )
 
@@ -122,7 +122,7 @@ class NtopngConfigFlow(ConfigFlow, domain=DOMAIN):
             _LOGGER.debug("Fetching interfaces: %s", interfaces_url)
             async with session.get(
                 interfaces_url,
-                headers=headers,
+                auth=auth,
                 ssl=verify_ssl if verify_ssl else False,
                 timeout=aiohttp.ClientTimeout(total=15),
             ) as response:
@@ -159,18 +159,21 @@ class NtopngConfigFlow(ConfigFlow, domain=DOMAIN):
 
         if user_input is not None:
             url = user_input.get(CONF_URL, "").strip()
-            token = user_input.get(CONF_TOKEN, "").strip()
+            username = user_input.get(CONF_USERNAME, "").strip()
+            password = user_input.get(CONF_PASSWORD, "").strip()
             verify_ssl = user_input.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL)
 
             # Validate URL
             if error := validate_url(url):
                 errors["base"] = error
-            elif not token:
-                errors["base"] = "token_required"
+            elif not username:
+                errors["base"] = "username_required"
+            elif not password:
+                errors["base"] = "password_required"
             else:
                 # Test connection
                 success, message, interfaces = await self._async_test_connection(
-                    url, token, verify_ssl
+                    url, username, password, verify_ssl
                 )
 
                 if not success:
@@ -179,7 +182,8 @@ class NtopngConfigFlow(ConfigFlow, domain=DOMAIN):
                     _LOGGER.error("ntopng connection test failed: %s", message)
                 else:
                     self._url = url
-                    self._token = token
+                    self._username = username
+                    self._password = password
                     self._verify_ssl = verify_ssl
                     self._interfaces = interfaces
 
@@ -204,7 +208,8 @@ class NtopngConfigFlow(ConfigFlow, domain=DOMAIN):
             data_schema=vol.Schema(
                 {
                     vol.Required(CONF_URL, default="https://"): str,
-                    vol.Required(CONF_TOKEN): str,
+                    vol.Required(CONF_USERNAME, default="admin"): str,
+                    vol.Required(CONF_PASSWORD): str,
                     vol.Optional(CONF_VERIFY_SSL, default=DEFAULT_VERIFY_SSL): bool,
                 }
             ),
@@ -263,7 +268,8 @@ class NtopngConfigFlow(ConfigFlow, domain=DOMAIN):
                 title=f"ntopng - {interface_name}",
                 data={
                     CONF_URL: self._url,
-                    CONF_TOKEN: self._token,
+                    CONF_USERNAME: self._username,
+                    CONF_PASSWORD: self._password,
                     CONF_INTERFACE_ID: interface_id,
                     CONF_VERIFY_SSL: self._verify_ssl,
                 },
@@ -278,7 +284,8 @@ class NtopngConfigFlow(ConfigFlow, domain=DOMAIN):
             title=f"ntopng - {interface_name}",
             data={
                 CONF_URL: self._url,
-                CONF_TOKEN: self._token,
+                CONF_USERNAME: self._username,
+                CONF_PASSWORD: self._password,
                 CONF_INTERFACE_ID: interface_id,
                 CONF_VERIFY_SSL: self._verify_ssl,
             },
@@ -300,18 +307,21 @@ class NtopngConfigFlow(ConfigFlow, domain=DOMAIN):
 
         if user_input is not None:
             url = user_input.get(CONF_URL, "").strip()
-            token = user_input.get(CONF_TOKEN, "").strip()
+            username = user_input.get(CONF_USERNAME, "").strip()
+            password = user_input.get(CONF_PASSWORD, "").strip()
             verify_ssl = user_input.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL)
 
             # Validate URL
             if error := validate_url(url):
                 errors["base"] = error
-            elif not token:
-                errors["base"] = "token_required"
+            elif not username:
+                errors["base"] = "username_required"
+            elif not password:
+                errors["base"] = "password_required"
             else:
                 # Test connection
                 success, message, interfaces = await self._async_test_connection(
-                    url, token, verify_ssl
+                    url, username, password, verify_ssl
                 )
 
                 if not success:
@@ -320,7 +330,8 @@ class NtopngConfigFlow(ConfigFlow, domain=DOMAIN):
                     _LOGGER.error("ntopng reconfigure connection test failed: %s", message)
                 else:
                     self._url = url
-                    self._token = token
+                    self._username = username
+                    self._password = password
                     self._verify_ssl = verify_ssl
                     self._interfaces = interfaces
 
@@ -350,7 +361,10 @@ class NtopngConfigFlow(ConfigFlow, domain=DOMAIN):
                     vol.Required(
                         CONF_URL, default=existing_data.get(CONF_URL, "https://")
                     ): str,
-                    vol.Required(CONF_TOKEN, default=""): str,
+                    vol.Required(
+                        CONF_USERNAME, default=existing_data.get(CONF_USERNAME, "admin")
+                    ): str,
+                    vol.Required(CONF_PASSWORD): str,
                     vol.Optional(
                         CONF_VERIFY_SSL,
                         default=existing_data.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL),

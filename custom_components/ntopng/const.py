@@ -6,7 +6,8 @@ DOMAIN: Final = "ntopng"
 
 # Configuration keys
 CONF_URL: Final = "url"
-CONF_TOKEN: Final = "token"
+CONF_USERNAME: Final = "username"
+CONF_PASSWORD: Final = "password"
 CONF_INTERFACE_ID: Final = "interface_id"
 CONF_VERIFY_SSL: Final = "verify_ssl"
 CONF_SCAN_INTERVAL: Final = "scan_interval"

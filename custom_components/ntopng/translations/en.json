@@ -3,15 +3,17 @@
     "step": {
       "user": {
         "title": "Connect to ntopng",
-        "description": "Enter your ntopng server details and API token.\n\n{error_detail}",
+        "description": "Enter your ntopng server details.\n\n{error_detail}",
         "data": {
           "url": "ntopng URL",
-          "token": "API Token",
+          "username": "Username",
+          "password": "Password",
           "verify_ssl": "Verify SSL certificate"
         },
         "data_description": {
           "url": "The URL of your ntopng server (e.g., https://192.168.1.1:3000)",
-          "token": "API token from ntopng Settings → Users",
+          "username": "ntopng username (default: admin)",
+          "password": "ntopng password",
           "verify_ssl": "Disable for self-signed certificates"
         }
       },
@@ -27,22 +29,25 @@
         "description": "Update your ntopng connection settings.\n\n{error_detail}",
         "data": {
           "url": "ntopng URL",
-          "token": "API Token (re-enter to update)",
+          "username": "Username",
+          "password": "Password",
           "verify_ssl": "Verify SSL certificate"
         },
         "data_description": {
           "url": "The URL of your ntopng server (e.g., https://192.168.1.1:3000)",
-          "token": "API token from ntopng Settings → Users",
+          "username": "ntopng username (default: admin)",
+          "password": "ntopng password",
           "verify_ssl": "Disable for self-signed certificates"
         }
       }
     },
     "error": {
-      "cannot_connect": "Failed to connect to ntopng. Check URL and token. See logs for details.",
+      "cannot_connect": "Failed to connect to ntopng. See logs for details.",
       "url_required": "URL is required",
       "invalid_url": "Invalid URL format",
       "invalid_url_scheme": "URL must start with http:// or https://",
-      "token_required": "API token is required"
+      "username_required": "Username is required",
+      "password_required": "Password is required"
     },
     "abort": {
       "already_configured": "This ntopng interface is already configured",

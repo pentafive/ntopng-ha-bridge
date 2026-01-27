@@ -22,9 +22,10 @@ from .const import (
     API_INTERFACE_DATA,
     API_NTOPNG_INFO,
     CONF_INTERFACE_ID,
+    CONF_PASSWORD,
     CONF_SCAN_INTERVAL,
-    CONF_TOKEN,
     CONF_URL,
+    CONF_USERNAME,
     CONF_VERIFY_SSL,
     DEFAULT_INTERFACE_ID,
     DEFAULT_SCAN_INTERVAL,
@@ -182,7 +183,8 @@ class NtopngCoordinator(DataUpdateCoordinator[NtopngData]):
         )
         self.config_entry = entry
         self._url = entry.data.get(CONF_URL, "").rstrip("/")
-        self._token = entry.data.get(CONF_TOKEN, "")
+        self._username = entry.data.get(CONF_USERNAME, "")
+        self._password = entry.data.get(CONF_PASSWORD, "")
         self._interface_id = entry.data.get(CONF_INTERFACE_ID, DEFAULT_INTERFACE_ID)
         self._verify_ssl = entry.data.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL)
 
@@ -210,10 +212,8 @@ class NtopngCoordinator(DataUpdateCoordinator[NtopngData]):
             param_str = "&".join(f"{k}={v}" for k, v in params.items())
             url = f"{url}?{param_str}"
 
-        headers = {
-            "Authorization": f"Token {self._token}",
-            "Content-Type": "application/json",
-        }
+        # Use Basic Auth
+        auth = aiohttp.BasicAuth(self._username, self._password)
 
         start_time = time.time()
 
@@ -221,7 +221,7 @@ class NtopngCoordinator(DataUpdateCoordinator[NtopngData]):
             session = async_get_clientsession(self.hass, verify_ssl=self._verify_ssl)
 
             async with asyncio.timeout(30):
-                async with session.get(url, headers=headers) as response:
+                async with session.get(url, auth=auth) as response:
                     latency_ms = (time.time() - start_time) * 1000
                     self._health.api_latency_ms = latency_ms
 

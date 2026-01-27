@@ -136,13 +136,6 @@ docker-compose up -d
 
 ## Configuration
 
-### Getting an ntopng API Token
-
-1. Log into ntopng web interface
-2. Go to Settings → Users
-3. Edit your user or create a new one
-4. Copy the API Token
-
 ### HACS Integration Configuration
 
 When adding the integration, you'll need:
@@ -150,11 +143,16 @@ When adding the integration, you'll need:
 | Field | Description |
 |-------|-------------|
 | URL | ntopng server URL (e.g., `https://192.168.1.1:3000`) |
-| API Token | Token from ntopng Settings → Users |
-| Verify SSL | Enable for trusted certificates |
+| Username | ntopng username (default: `admin`) |
+| Password | ntopng password |
+| Verify SSL | Enable for trusted certificates (disable for self-signed) |
 | Interface | Select which network interface to monitor |
 
+**Note:** The integration uses HTTP Basic Authentication, which is the standard ntopng API authentication method.
+
 ### Docker Bridge Environment Variables
+
+> **Note:** The Docker bridge currently uses token authentication. For the HACS integration, use username/password (Basic Auth).
 
 | Variable | Description | Default |
 |----------|-------------|---------|
