@@ -3,7 +3,28 @@
     "step": {
       "user": {
         "title": "Connect to ntopng",
-        "description": "Enter your ntopng server details.\n\n{error_detail}",
+        "description": "Choose your authentication method.",
+        "data": {
+          "auth_method": "Authentication Method"
+        }
+      },
+      "token": {
+        "title": "API Token Authentication",
+        "description": "Enter your ntopng server URL and API token.\n\n{error_detail}",
+        "data": {
+          "url": "ntopng URL",
+          "token": "API Token",
+          "verify_ssl": "Verify SSL certificate"
+        },
+        "data_description": {
+          "url": "The URL of your ntopng server (e.g., https://192.168.1.1:3000)",
+          "token": "API token from ntopng Settings → Users → Edit User",
+          "verify_ssl": "Disable for self-signed certificates"
+        }
+      },
+      "basic": {
+        "title": "Username & Password Authentication",
+        "description": "Enter your ntopng credentials.\n\n{error_detail}",
         "data": {
           "url": "ntopng URL",
           "username": "Username",
@@ -26,19 +47,7 @@
       },
       "reconfigure": {
         "title": "Reconfigure ntopng",
-        "description": "Update your ntopng connection settings.\n\n{error_detail}",
-        "data": {
-          "url": "ntopng URL",
-          "username": "Username",
-          "password": "Password",
-          "verify_ssl": "Verify SSL certificate"
-        },
-        "data_description": {
-          "url": "The URL of your ntopng server (e.g., https://192.168.1.1:3000)",
-          "username": "ntopng username (default: admin)",
-          "password": "ntopng password",
-          "verify_ssl": "Disable for self-signed certificates"
-        }
+        "description": "Update your ntopng connection settings."
       }
     },
     "error": {
@@ -47,7 +56,8 @@
       "invalid_url": "Invalid URL format",
       "invalid_url_scheme": "URL must start with http:// or https://",
       "username_required": "Username is required",
-      "password_required": "Password is required"
+      "password_required": "Password is required",
+      "token_required": "API token is required"
     },
     "abort": {
       "already_configured": "This ntopng interface is already configured",

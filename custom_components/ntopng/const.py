@@ -8,9 +8,14 @@ DOMAIN: Final = "ntopng"
 CONF_URL: Final = "url"
 CONF_USERNAME: Final = "username"
 CONF_PASSWORD: Final = "password"
+CONF_TOKEN: Final = "token"
 CONF_INTERFACE_ID: Final = "interface_id"
 CONF_VERIFY_SSL: Final = "verify_ssl"
 CONF_SCAN_INTERVAL: Final = "scan_interval"
+
+# Auth methods
+AUTH_BASIC: Final = "basic"
+AUTH_TOKEN: Final = "token"
 
 # Default settings
 DEFAULT_INTERFACE_ID: Final = 0
@@ -19,7 +24,6 @@ DEFAULT_SCAN_INTERVAL: Final = 60  # seconds
 
 # API endpoints
 API_INTERFACE_DATA: Final = "/lua/rest/v2/get/interface/data.lua"
-API_NTOPNG_INFO: Final = "/lua/rest/v2/get/ntopng/info.lua"
 API_INTERFACES: Final = "/lua/rest/v2/get/ntopng/interfaces.lua"
 API_ACTIVE_HOSTS: Final = "/lua/rest/v2/get/host/active.lua"
 API_ACTIVE_FLOWS: Final = "/lua/rest/v2/get/flow/active.lua"

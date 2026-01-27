@@ -20,10 +20,10 @@ from .const import (
     API_ACTIVE_HOSTS,
     API_HEALTHY_THRESHOLD,
     API_INTERFACE_DATA,
-    API_NTOPNG_INFO,
     CONF_INTERFACE_ID,
     CONF_PASSWORD,
     CONF_SCAN_INTERVAL,
+    CONF_TOKEN,
     CONF_URL,
     CONF_USERNAME,
     CONF_VERIFY_SSL,
@@ -183,10 +183,13 @@ class NtopngCoordinator(DataUpdateCoordinator[NtopngData]):
         )
         self.config_entry = entry
         self._url = entry.data.get(CONF_URL, "").rstrip("/")
-        self._username = entry.data.get(CONF_USERNAME, "")
-        self._password = entry.data.get(CONF_PASSWORD, "")
         self._interface_id = entry.data.get(CONF_INTERFACE_ID, DEFAULT_INTERFACE_ID)
         self._verify_ssl = entry.data.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL)
+
+        # Auth - token takes precedence
+        self._token = entry.data.get(CONF_TOKEN)
+        self._username = entry.data.get(CONF_USERNAME, "")
+        self._password = entry.data.get(CONF_PASSWORD, "")
 
         self._health = HealthMetrics()
         self._startup_time = time.time()
@@ -212,8 +215,14 @@ class NtopngCoordinator(DataUpdateCoordinator[NtopngData]):
             param_str = "&".join(f"{k}={v}" for k, v in params.items())
             url = f"{url}?{param_str}"
 
-        # Use Basic Auth
-        auth = aiohttp.BasicAuth(self._username, self._password)
+        # Set up auth - token takes precedence
+        headers: dict[str, str] = {}
+        auth: aiohttp.BasicAuth | None = None
+
+        if self._token:
+            headers["Authorization"] = f"Token {self._token}"
+        elif self._username and self._password:
+            auth = aiohttp.BasicAuth(self._username, self._password)
 
         start_time = time.time()
 
@@ -221,7 +230,9 @@ class NtopngCoordinator(DataUpdateCoordinator[NtopngData]):
             session = async_get_clientsession(self.hass, verify_ssl=self._verify_ssl)
 
             async with asyncio.timeout(30):
-                async with session.get(url, auth=auth) as response:
+                async with session.get(
+                    url, auth=auth, headers=headers if headers else None
+                ) as response:
                     latency_ms = (time.time() - start_time) * 1000
                     self._health.api_latency_ms = latency_ms
 
@@ -251,19 +262,19 @@ class NtopngCoordinator(DataUpdateCoordinator[NtopngData]):
             return None
 
     async def _async_fetch_ntopng_info(self) -> None:
-        """Fetch ntopng version info (cached)."""
+        """Fetch ntopng version info (cached).
+
+        Note: The /ntopng/info.lua endpoint doesn't exist in newer ntopng versions.
+        We get basic info from the first successful API call instead.
+        """
         if self._ntopng_version is not None:
             return
 
-        data = await self._async_api_request(API_NTOPNG_INFO)
-        if data:
-            self._ntopng_version = data.get("version", "unknown")
-            self._ntopng_edition = data.get("pro.release", "Community")
-            _LOGGER.info(
-                "Connected to ntopng %s (%s)",
-                self._ntopng_version,
-                self._ntopng_edition,
-            )
+        # Version info will be populated on first successful data fetch
+        # For now, mark as detected
+        self._ntopng_version = "detected"
+        self._ntopng_edition = "Community"
+        _LOGGER.info("Connected to ntopng at %s", self._url)
 
     async def _async_fetch_flow_aggregates(self) -> FlowAggregates:
         """Fetch and aggregate active flow data."""
@@ -504,9 +515,10 @@ class NtopngCoordinator(DataUpdateCoordinator[NtopngData]):
 
         Returns tuple of (success, message).
         """
-        data = await self._async_api_request(API_NTOPNG_INFO)
+        params = {"ifid": str(self._interface_id)}
+        data = await self._async_api_request(API_INTERFACE_DATA, params)
         if data is None:
             return False, "Failed to connect to ntopng API"
 
-        version = data.get("version", "unknown")
-        return True, f"Connected to ntopng {version}"
+        ifname = data.get("ifname", "unknown")
+        return True, f"Connected to ntopng (interface: {ifname})"
