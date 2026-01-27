@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-
 """
 ntopng HA Bridge - ntopng Network Monitor to Home Assistant MQTT Bridge
 Version: 1.0.0
@@ -10,15 +8,16 @@ Polls ntopng REST API for network statistics and publishes to Home Assistant
 via MQTT Auto Discovery.
 """
 
-import paho.mqtt.client as mqtt
-import requests
 import json
-import time
+import os
 import re
 import sys
-import os
 import threading
-from datetime import datetime, timezone
+import time
+from datetime import UTC, datetime
+
+import paho.mqtt.client as mqtt
+import requests
 from urllib3.exceptions import InsecureRequestWarning
 
 # Suppress SSL warnings for self-signed certs
@@ -92,7 +91,7 @@ def sanitize_for_mqtt(text):
 
 def get_iso_timestamp():
     """Get current timestamp in ISO 8601 format"""
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 def format_bytes(bytes_val):
     """Format bytes to human-readable string"""

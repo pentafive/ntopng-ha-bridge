@@ -1,20 +1,35 @@
-# Example Home Assistant Dashboard for ntopng-ha-bridge
-# Add this to your dashboard configuration
+# Example Home Assistant Dashboard for ntopng-ha-bridge (HACS Integration)
+# Entity IDs follow pattern: sensor.ntopng_{interface}_{sensor_name}
+# Replace 'eth0' with your interface name (e.g., wan, eth1, ens192)
 
+# =============================================================================
+# OVERVIEW CARD - Main metrics at a glance
+# =============================================================================
 type: vertical-stack
 cards:
-  # Header Card
   - type: markdown
     content: |
-      ## Network Monitor
+      ## 🌐 Network Monitor
       Real-time network statistics from ntopng
 
-  # Main Stats
+  # Throughput gauges
   - type: horizontal-stack
     cards:
       - type: gauge
-        entity: sensor.ntopng_wan_monitor_throughput
-        name: Throughput
+        entity: sensor.ntopng_eth0_upload_speed
+        name: Upload
+        unit: Mbps
+        min: 0
+        max: 100
+        needle: true
+        severity:
+          green: 0
+          yellow: 50
+          red: 80
+
+      - type: gauge
+        entity: sensor.ntopng_eth0_download_speed
+        name: Download
         unit: Mbps
         min: 0
         max: 1000
@@ -24,115 +39,237 @@ cards:
           yellow: 500
           red: 800
 
+  # Quick stats
+  - type: horizontal-stack
+    cards:
       - type: entity
-        entity: sensor.ntopng_wan_monitor_active_hosts
-        name: Active Hosts
+        entity: sensor.ntopng_eth0_active_hosts
+        name: Hosts
         icon: mdi:devices
 
       - type: entity
-        entity: sensor.ntopng_wan_monitor_active_flows
-        name: Active Flows
+        entity: sensor.ntopng_eth0_active_flows
+        name: Flows
         icon: mdi:swap-horizontal
 
-  # Detailed Stats
-  - type: entities
-    title: Network Statistics
-    entities:
-      - entity: sensor.ntopng_wan_monitor_throughput
-        name: Network Throughput
-        secondary_info: attribute
-        attribute: formatted
-
-      - entity: sensor.ntopng_wan_monitor_bytes_total
-        name: Total Bytes
-        secondary_info: attribute
-        attribute: formatted
-
-      - entity: sensor.ntopng_wan_monitor_packets
-        name: Total Packets
-
-      - entity: sensor.ntopng_wan_monitor_drops
-        name: Packet Drops
-        secondary_info: attribute
-        attribute: drop_rate
-
-  # Host Tracking
-  - type: entities
-    title: Host Statistics
-    entities:
-      - entity: sensor.ntopng_wan_monitor_active_hosts
-        name: Active Hosts
-
-      - entity: sensor.ntopng_wan_monitor_local_hosts
-        name: Local Hosts
-
-      - entity: sensor.ntopng_wan_monitor_active_flows
-        name: Active Flows
-
-  # Alerts
-  - type: conditional
-    conditions:
-      - entity: sensor.ntopng_wan_monitor_engaged_alerts
-        state_not: "0"
-    card:
-      type: entity
-      entity: sensor.ntopng_wan_monitor_engaged_alerts
-      name: Active Alerts
-      icon: mdi:alert-circle
-      icon_color: red
-
-  # Bridge Status (Diagnostic)
-  - type: entities
-    title: Bridge Status
-    show_header_toggle: false
-    entities:
-      - entity: sensor.ntopng_wan_monitor_bridge_uptime
-        name: Bridge Uptime
-        secondary_info: attribute
-        attribute: ntopng_interface
+      - type: entity
+        entity: sensor.ntopng_eth0_unique_countries
+        name: Countries
+        icon: mdi:earth
 
 ---
-# Alternative: Simple Glance Card
-
-type: glance
-title: Network Overview
+# =============================================================================
+# TRAFFIC DETAILS CARD
+# =============================================================================
+type: entities
+title: 📊 Traffic Statistics
 entities:
-  - entity: sensor.ntopng_wan_monitor_throughput
-    name: Throughput
-  - entity: sensor.ntopng_wan_monitor_active_hosts
-    name: Hosts
-  - entity: sensor.ntopng_wan_monitor_active_flows
-    name: Flows
-  - entity: sensor.ntopng_wan_monitor_engaged_alerts
-    name: Alerts
+  - entity: sensor.ntopng_eth0_network_throughput
+    name: Combined Throughput
+
+  - entity: sensor.ntopng_eth0_upload_speed
+    name: Upload Speed
+
+  - entity: sensor.ntopng_eth0_download_speed
+    name: Download Speed
+
+  - type: divider
+
+  - entity: sensor.ntopng_eth0_bytes_uploaded
+    name: Total Uploaded
+
+  - entity: sensor.ntopng_eth0_bytes_downloaded
+    name: Total Downloaded
+
+  - type: divider
+
+  - entity: sensor.ntopng_eth0_lan_to_wan_traffic
+    name: LAN → WAN
+
+  - entity: sensor.ntopng_eth0_wan_to_lan_traffic
+    name: WAN → LAN
 
 ---
-# Automation Example: Alert on High Traffic
+# =============================================================================
+# TCP HEALTH CARD
+# =============================================================================
+type: entities
+title: 🔧 TCP Health
+entities:
+  - entity: sensor.ntopng_eth0_tcp_retransmissions
+    name: Retransmissions
+    icon: mdi:refresh
 
+  - entity: sensor.ntopng_eth0_tcp_lost_packets
+    name: Lost Packets
+    icon: mdi:package-variant-remove
+
+  - entity: sensor.ntopng_eth0_tcp_out_of_order
+    name: Out of Order
+    icon: mdi:sort-variant-remove
+
+  - entity: sensor.ntopng_eth0_packet_drops
+    name: Interface Drops
+    icon: mdi:alert-circle-outline
+
+---
+# =============================================================================
+# FLOW ANALYSIS CARD
+# =============================================================================
+type: entities
+title: 🔍 Flow Analysis
+entities:
+  - entity: sensor.ntopng_eth0_top_protocol
+    name: Top Protocol (by flows)
+    icon: mdi:protocol
+
+  - entity: sensor.ntopng_eth0_top_protocol_by_traffic
+    name: Top Protocol (by bytes)
+    icon: mdi:chart-bar
+
+  - type: divider
+
+  - entity: sensor.ntopng_eth0_tcp_flows
+    name: TCP Flows
+    icon: mdi:lan-connect
+
+  - entity: sensor.ntopng_eth0_udp_flows
+    name: UDP Flows
+    icon: mdi:lan
+
+  - type: divider
+
+  - entity: sensor.ntopng_eth0_unique_countries
+    name: Unique Countries
+    icon: mdi:earth
+
+---
+# =============================================================================
+# SECURITY CARD
+# =============================================================================
+type: entities
+title: 🔒 Security
+entities:
+  - entity: binary_sensor.ntopng_eth0_has_blacklisted_hosts
+    name: Blacklisted Hosts Detected
+
+  - entity: sensor.ntopng_eth0_blacklisted_hosts
+    name: Blacklisted Host Count
+    icon: mdi:shield-alert
+
+  - entity: sensor.ntopng_eth0_total_risk_score
+    name: Total Risk Score
+    icon: mdi:counter
+
+  - type: divider
+
+  - entity: sensor.ntopng_eth0_remote_host_anomalies
+    name: Remote Anomalies
+    icon: mdi:alert-decagram
+
+  - entity: sensor.ntopng_eth0_local_host_anomalies
+    name: Local Anomalies
+    icon: mdi:home-alert
+
+---
+# =============================================================================
+# ALERTS CARD
+# =============================================================================
+type: entities
+title: ⚠️ Alerts
+entities:
+  - entity: binary_sensor.ntopng_eth0_has_alerts
+    name: Has Active Alerts
+
+  - entity: sensor.ntopng_eth0_engaged_alerts
+    name: Total Engaged Alerts
+    icon: mdi:alert
+
+  - entity: sensor.ntopng_eth0_critical_alerts
+    name: Critical Alerts
+    icon: mdi:alert-octagon
+
+  - entity: sensor.ntopng_eth0_warning_alerts
+    name: Warning Alerts
+    icon: mdi:alert-circle
+
+  - entity: sensor.ntopng_eth0_alerted_flows
+    name: Alerted Flows
+    icon: mdi:swap-horizontal-bold
+
+---
+# =============================================================================
+# SYSTEM STATUS CARD
+# =============================================================================
+type: entities
+title: 🖥️ System Status
+entities:
+  - entity: binary_sensor.ntopng_eth0_api_healthy
+    name: API Healthy
+
+  - entity: sensor.ntopng_eth0_api_status
+    name: API Status
+
+  - entity: sensor.ntopng_eth0_api_latency
+    name: API Latency
+
+  - type: divider
+
+  - entity: sensor.ntopng_eth0_cpu_load
+    name: CPU Load
+
+  - entity: sensor.ntopng_eth0_memory_used
+    name: Memory Used
+
+  - entity: sensor.ntopng_eth0_ntopng_memory
+    name: ntopng Process Memory
+
+  - type: divider
+
+  - entity: sensor.ntopng_eth0_uptime
+    name: Interface Uptime
+
+  - entity: sensor.ntopng_eth0_connection_status
+    name: Connection Status
+
+---
+# =============================================================================
+# AUTOMATION EXAMPLES
+# =============================================================================
+
+# Alert on blacklisted hosts
 automation:
-  - alias: "Network: High Traffic Alert"
+  - alias: "Network: Blacklisted Host Detected"
+    trigger:
+      - platform: state
+        entity_id: binary_sensor.ntopng_eth0_has_blacklisted_hosts
+        to: "on"
+    action:
+      - service: notify.mobile_app
+        data:
+          title: "⚠️ Security Alert"
+          message: "Blacklisted host detected on network!"
+
+  - alias: "Network: High Anomaly Count"
     trigger:
       - platform: numeric_state
-        entity_id: sensor.ntopng_wan_monitor_throughput
-        above: 800000000  # 800 Mbps in bits/s
+        entity_id: sensor.ntopng_eth0_remote_host_anomalies
+        above: 100
+    action:
+      - service: notify.mobile_app
+        data:
+          title: "Network Anomaly Alert"
+          message: "High number of remote host anomalies detected"
+
+  - alias: "Network: API Connection Lost"
+    trigger:
+      - platform: state
+        entity_id: binary_sensor.ntopng_eth0_api_healthy
+        to: "off"
         for:
           minutes: 5
     action:
       - service: notify.mobile_app
         data:
-          title: "High Network Traffic"
-          message: "Network throughput has exceeded 800 Mbps for 5 minutes"
-
-  - alias: "Network: Alert Count Changed"
-    trigger:
-      - platform: state
-        entity_id: sensor.ntopng_wan_monitor_engaged_alerts
-    condition:
-      - condition: numeric_state
-        entity_id: sensor.ntopng_wan_monitor_engaged_alerts
-        above: 0
-    action:
-      - service: notify.mobile_app
-        data:
-          title: "ntopng Alert"
-          message: "{{ states('sensor.ntopng_wan_monitor_engaged_alerts') }} active alerts in ntopng"
+          title: "ntopng Connection Lost"
+          message: "Unable to reach ntopng API for 5 minutes"

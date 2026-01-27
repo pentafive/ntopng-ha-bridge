@@ -1,0 +1,179 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to ntopng",
+        "description": "Enter your ntopng server details and API token.",
+        "data": {
+          "url": "ntopng URL",
+          "token": "API Token",
+          "verify_ssl": "Verify SSL certificate"
+        },
+        "data_description": {
+          "url": "The URL of your ntopng server (e.g., https://192.168.1.1:3000)",
+          "token": "API token from ntopng Settings → Users",
+          "verify_ssl": "Disable for self-signed certificates"
+        }
+      },
+      "interface": {
+        "title": "Select Interface",
+        "description": "Choose which network interface to monitor.",
+        "data": {
+          "interface_id": "Network Interface"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Failed to connect to ntopng. Check URL and token.",
+      "url_required": "URL is required",
+      "invalid_url": "Invalid URL format",
+      "invalid_url_scheme": "URL must start with http:// or https://",
+      "token_required": "API token is required"
+    },
+    "abort": {
+      "already_configured": "This ntopng interface is already configured"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "ntopng Options",
+        "data": {
+          "scan_interval": "Update interval (seconds)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "throughput": {
+        "name": "Network Throughput"
+      },
+      "throughput_upload": {
+        "name": "Upload Speed"
+      },
+      "throughput_download": {
+        "name": "Download Speed"
+      },
+      "bytes_total": {
+        "name": "Total Bytes"
+      },
+      "bytes_upload": {
+        "name": "Bytes Uploaded"
+      },
+      "bytes_download": {
+        "name": "Bytes Downloaded"
+      },
+      "local2remote": {
+        "name": "LAN to WAN Traffic"
+      },
+      "remote2local": {
+        "name": "WAN to LAN Traffic"
+      },
+      "packets_total": {
+        "name": "Total Packets"
+      },
+      "drops": {
+        "name": "Packet Drops"
+      },
+      "active_hosts": {
+        "name": "Active Hosts"
+      },
+      "local_hosts": {
+        "name": "Local Hosts"
+      },
+      "active_flows": {
+        "name": "Active Flows"
+      },
+      "engaged_alerts": {
+        "name": "Engaged Alerts"
+      },
+      "engaged_alerts_error": {
+        "name": "Critical Alerts"
+      },
+      "engaged_alerts_warning": {
+        "name": "Warning Alerts"
+      },
+      "alerted_flows": {
+        "name": "Alerted Flows"
+      },
+      "remote_hosts_anomalies": {
+        "name": "Remote Host Anomalies"
+      },
+      "local_hosts_anomalies": {
+        "name": "Local Host Anomalies"
+      },
+      "tcp_retransmissions": {
+        "name": "TCP Retransmissions"
+      },
+      "tcp_lost": {
+        "name": "TCP Lost Packets"
+      },
+      "tcp_out_of_order": {
+        "name": "TCP Out of Order"
+      },
+      "cpu_load": {
+        "name": "CPU Load"
+      },
+      "memory_used": {
+        "name": "Memory Used"
+      },
+      "memory_total": {
+        "name": "Memory Total"
+      },
+      "memory_ntopng": {
+        "name": "ntopng Memory"
+      },
+      "uptime": {
+        "name": "Uptime"
+      },
+      "uptime_seconds": {
+        "name": "Uptime Seconds"
+      },
+      "top_protocol": {
+        "name": "Top Protocol"
+      },
+      "top_protocol_by_bytes": {
+        "name": "Top Protocol by Traffic"
+      },
+      "unique_countries": {
+        "name": "Unique Countries"
+      },
+      "udp_flows": {
+        "name": "UDP Flows"
+      },
+      "tcp_flows": {
+        "name": "TCP Flows"
+      },
+      "blacklisted_hosts": {
+        "name": "Blacklisted Hosts"
+      },
+      "total_risk_score": {
+        "name": "Total Risk Score"
+      },
+      "api_status": {
+        "name": "API Status"
+      },
+      "api_latency": {
+        "name": "API Latency"
+      },
+      "total_polls": {
+        "name": "Total Polls"
+      },
+      "connection_status": {
+        "name": "Connection Status"
+      }
+    },
+    "binary_sensor": {
+      "api_healthy": {
+        "name": "API Healthy"
+      },
+      "has_alerts": {
+        "name": "Has Alerts"
+      },
+      "has_blacklisted_hosts": {
+        "name": "Has Blacklisted Hosts"
+      }
+    }
+  }
+}
