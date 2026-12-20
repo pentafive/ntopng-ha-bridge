@@ -1,6 +1,6 @@
 [project]
 name = "ntopng-ha-bridge"
-version = "2.0.0"
+version = "2.0.1"
 description = "ntopng Network Monitor to Home Assistant Bridge"
 readme = "README.md"
 license = {text = "Apache-2.0"}
@@ -44,3 +44,7 @@ ignore = [
 
 [tool.ruff.lint.isort]
 known-first-party = ["custom_components.ntopng"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"

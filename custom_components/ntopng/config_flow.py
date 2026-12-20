@@ -390,12 +390,20 @@ class NtopngConfigFlow(ConfigFlow, domain=DOMAIN):
 
         # Handle reconfigure
         if self._reconfig_entry:
-            self.hass.config_entries.async_update_entry(
+            # Reload exactly once. The entry's update listener reloads it when
+            # the data changed; without a listener (setup never finished) or
+            # without a change, schedule the reload here. Read the listener
+            # first: its reload can remove it before the update call returns.
+            had_listener = bool(self._reconfig_entry.update_listeners)
+            changed = self.hass.config_entries.async_update_entry(
                 self._reconfig_entry,
                 title=f"ntopng - {interface_name}",
                 data=data,
             )
-            await self.hass.config_entries.async_reload(self._reconfig_entry.entry_id)
+            if not (changed and had_listener):
+                self.hass.config_entries.async_schedule_reload(
+                    self._reconfig_entry.entry_id
+                )
             return self.async_abort(reason="reconfigure_successful")
 
         await self.async_set_unique_id(unique_id)
@@ -427,17 +435,17 @@ class NtopngConfigFlow(ConfigFlow, domain=DOMAIN):
 
     @staticmethod
     @callback
-    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+    def async_get_options_flow(_config_entry: ConfigEntry) -> OptionsFlow:
         """Get the options flow for this handler."""
-        return NtopngOptionsFlow(config_entry)
+        return NtopngOptionsFlow()
 
 
 class NtopngOptionsFlow(OptionsFlow):
-    """Handle options flow for ntopng."""
+    """Handle options flow for ntopng.
 
-    def __init__(self, config_entry: ConfigEntry) -> None:
-        """Initialize options flow."""
-        self.config_entry = config_entry
+    Home Assistant provides `self.config_entry`; assigning it raises on
+    Home Assistant 2025.12 and newer.
+    """
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None

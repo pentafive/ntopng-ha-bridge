@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.1] - 2026-12-20
+
+### Fixed
+- **Configure dialog crash** - Opening the integration's options failed with `AttributeError: property 'config_entry' of 'NtopngOptionsFlow' object has no setter` on Home Assistant 2025.12 and newer, so the scan interval could not be changed. Home Assistant provides the config entry itself; the handler no longer assigns it.
+- **Reconfigure reloaded twice** - Saving new connection settings reloaded the integration once through its update listener and again directly. It now reloads exactly once, including when nothing changed or when setup had never finished.
+
+### Added
+- **Marketplace metadata** - `categories` and `connectivity` in the manifest.
+- **Tests** - First test suite (options dialog, reconfiguration), run in CI on pushes and pull requests to `master`.
+
+### Changed
+- Minimum Home Assistant version is now **2024.12** (`hacs.json`).
+- README install steps describe the Home Assistant Marketplace (HACS on Home Assistant older than 2026.11).
+- CI: weekly and manual runs of the validation workflows; current action versions.
+
+---
+
 ## [2.0.0] - 2026-01-26
 
 ### Added

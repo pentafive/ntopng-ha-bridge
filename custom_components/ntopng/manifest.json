@@ -1,13 +1,15 @@
 {
   "domain": "ntopng",
   "name": "ntopng Network Monitor",
+  "categories": ["computers_network.monitoring"],
   "codeowners": ["@pentafive"],
   "config_flow": true,
+  "connectivity": ["network"],
   "dependencies": [],
   "documentation": "https://github.com/pentafive/ntopng-ha-bridge",
   "integration_type": "service",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/pentafive/ntopng-ha-bridge/issues",
   "requirements": [],
-  "version": "2.0.0"
+  "version": "2.0.1"
 }

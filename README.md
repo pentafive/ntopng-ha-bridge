@@ -7,7 +7,7 @@ A bridge that connects [ntopng](https://www.ntop.org/products/traffic-analysis/n
 
 ## Features
 
-- 🔌 **Dual deployment options**: Native HACS integration or Docker/MQTT bridge
+- 🔌 **Dual deployment options**: Native Home Assistant integration or Docker/MQTT bridge
 - 📊 Real-time network throughput monitoring (upload/download)
 - 🖥️ Active hosts and flows tracking
 - ⚠️ Alert and anomaly monitoring
@@ -91,21 +91,29 @@ A bridge that connects [ntopng](https://www.ntop.org/products/traffic-analysis/n
 
 ## Requirements
 
-- ntopng (Community Edition or higher)
-- Home Assistant 2024.1.0 or higher
-- **For HACS installation**: HACS 1.30.0 or higher
+- ntopng, Community Edition or higher. The integration uses four REST API v2 endpoints and an API token; both are unchanged from ntopng 6.4 through 7.0.
+- Home Assistant 2024.12 or higher (for the integration)
 - **For Docker installation**: MQTT broker (e.g., Mosquitto)
 
 ## Installation
 
-### Option 1: HACS (Recommended)
+### Option 1: Home Assistant Integration (Recommended)
 
-1. Open HACS in Home Assistant
-2. Click the three dots in the top right → Custom repositories
-3. Add `https://github.com/pentafive/ntopng-ha-bridge` as an Integration
-4. Search for "ntopng" and install
-5. Restart Home Assistant
-6. Go to Settings → Devices & Services → Add Integration → ntopng
+<!-- ha-marketplace:exclude-start -->
+Install it from the Home Assistant Marketplace:
+
+1. Open **Settings → Marketplace** and select **Add from link**
+2. Enter `https://github.com/pentafive/ntopng-ha-bridge` and select **Add**
+3. Open "ntopng Network Monitor" in the list and select **Install**
+4. Restart Home Assistant if asked
+
+On Home Assistant older than 2026.11, use HACS instead: add the same URL under **Custom repositories** as an Integration, install it, and restart.
+
+Then set it up:
+<!-- ha-marketplace:exclude-end -->
+
+1. Go to Settings → Devices & Services → Add Integration
+2. Search for "ntopng" and configure
 
 ### Option 2: Manual Installation
 
@@ -136,7 +144,7 @@ docker-compose up -d
 
 ## Configuration
 
-### HACS Integration Configuration
+### Integration Configuration
 
 When adding the integration, you'll need:
 
@@ -226,7 +234,7 @@ docker run --rm -e NTOPNG_URL=... -e NTOPNG_TOKEN=... -e TEST_MODE=true ntopng-h
 
 ### No Sensors in Home Assistant
 
-**HACS mode:**
+**Integration:**
 1. Check Home Assistant logs for errors
 2. Verify the integration shows as loaded in Settings → Devices & Services
 
@@ -234,6 +242,11 @@ docker run --rm -e NTOPNG_URL=... -e NTOPNG_TOKEN=... -e TEST_MODE=true ntopng-h
 1. Check MQTT broker receives messages (use MQTT Explorer)
 2. Verify discovery prefix matches HA configuration
 3. Look for errors in Home Assistant logs
+
+## Support
+
+If you find this integration useful:
+- [Buy Me a Coffee](https://buymeacoffee.com/pentafive) — Support development of this and other HA integrations
 
 ## License
 
