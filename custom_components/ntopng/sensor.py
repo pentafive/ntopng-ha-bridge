@@ -282,7 +282,8 @@ SYSTEM_SENSOR_DESCRIPTIONS: tuple[NtopngSensorEntityDescription, ...] = (
         native_unit_of_measurement=PERCENTAGE,
         state_class=SensorStateClass.MEASUREMENT,
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda data: round(data.cpu_load, 1) if data.cpu_load > 0 else None,
+        value_fn=lambda data: round(data.cpu_usage, 1) if data.cpu_usage is not None else None,
+        attr_fn=lambda data: {"load_average": round(data.cpu_load, 2)},
     ),
     NtopngSensorEntityDescription(
         key="memory_used",
@@ -363,7 +364,9 @@ FLOW_AGGREGATE_SENSOR_DESCRIPTIONS: tuple[NtopngSensorEntityDescription, ...] = 
         value_fn=lambda data: data.flow_aggregates.top_l7_protocol_by_bytes,
         attr_fn=lambda data: {
             "bytes": data.flow_aggregates.top_l7_protocol_bytes,
-            "bytes_formatted": _format_bytes(data.flow_aggregates.top_l7_protocol_bytes),
+            "bytes_formatted": _format_bytes(data.flow_aggregates.top_l7_protocol_bytes)
+            if data.flow_aggregates.top_l7_protocol_bytes is not None
+            else None,
         },
     ),
     NtopngSensorEntityDescription(
@@ -371,8 +374,8 @@ FLOW_AGGREGATE_SENSOR_DESCRIPTIONS: tuple[NtopngSensorEntityDescription, ...] = 
         translation_key="unique_countries",
         native_unit_of_measurement="countries",
         state_class=SensorStateClass.MEASUREMENT,
-        value_fn=lambda data: data.flow_aggregates.unique_countries,
-        attr_fn=lambda data: {"countries": data.flow_aggregates.countries_list},
+        value_fn=lambda data: data.host_aggregates.unique_countries,
+        attr_fn=lambda data: {"countries": data.host_aggregates.countries_list},
     ),
     NtopngSensorEntityDescription(
         key="udp_flows",
@@ -411,6 +414,16 @@ HOST_AGGREGATE_SENSOR_DESCRIPTIONS: tuple[NtopngSensorEntityDescription, ...] = 
             "hosts_analyzed": data.host_aggregates.total_hosts_analyzed,
             "hosts_with_alerts": data.host_aggregates.hosts_with_alerts,
         },
+    ),
+    NtopngSensorEntityDescription(
+        key="blacklisted_servers_contacted",
+        translation_key="blacklisted_servers_contacted",
+        native_unit_of_measurement="hosts",
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda data: len(data.host_aggregates.contacted_blacklisted)
+        if data.host_aggregates.contacted_blacklisted is not None
+        else None,
+        attr_fn=lambda data: {"addresses": data.host_aggregates.contacted_blacklisted},
     ),
 )
 
@@ -467,8 +480,6 @@ HEALTH_SENSOR_DESCRIPTIONS: tuple[NtopngSensorEntityDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda data: "Connected" if data.connected else "Disconnected",
         attr_fn=lambda data: {
-            "ntopng_version": data.version,
-            "ntopng_edition": data.edition,
             "interface_name": data.interface_name,
             "interface_id": data.interface_id,
             "interface_speed_mbps": data.speed_mbps,
@@ -486,6 +497,19 @@ def _format_bytes(bytes_val: int) -> str:
     return f"{bytes_val:.2f} PB"
 
 
+SENSOR_DESCRIPTIONS = (
+    *TRAFFIC_SENSOR_DESCRIPTIONS,
+    *NETWORK_SENSOR_DESCRIPTIONS,
+    *ALERT_SENSOR_DESCRIPTIONS,
+    *ANOMALY_SENSOR_DESCRIPTIONS,
+    *TCP_SENSOR_DESCRIPTIONS,
+    *SYSTEM_SENSOR_DESCRIPTIONS,
+    *FLOW_AGGREGATE_SENSOR_DESCRIPTIONS,
+    *HOST_AGGREGATE_SENSOR_DESCRIPTIONS,
+    *HEALTH_SENSOR_DESCRIPTIONS,
+)
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
@@ -494,37 +518,7 @@ async def async_setup_entry(
     """Set up ntopng sensors based on a config entry."""
     coordinator: NtopngCoordinator = hass.data[DOMAIN][entry.entry_id]
 
-    entities: list[SensorEntity] = []
-
-    # Add all sensor groups
-    for description in TRAFFIC_SENSOR_DESCRIPTIONS:
-        entities.append(NtopngSensor(coordinator, description))
-
-    for description in NETWORK_SENSOR_DESCRIPTIONS:
-        entities.append(NtopngSensor(coordinator, description))
-
-    for description in ALERT_SENSOR_DESCRIPTIONS:
-        entities.append(NtopngSensor(coordinator, description))
-
-    for description in ANOMALY_SENSOR_DESCRIPTIONS:
-        entities.append(NtopngSensor(coordinator, description))
-
-    for description in TCP_SENSOR_DESCRIPTIONS:
-        entities.append(NtopngSensor(coordinator, description))
-
-    for description in SYSTEM_SENSOR_DESCRIPTIONS:
-        entities.append(NtopngSensor(coordinator, description))
-
-    for description in FLOW_AGGREGATE_SENSOR_DESCRIPTIONS:
-        entities.append(NtopngSensor(coordinator, description))
-
-    for description in HOST_AGGREGATE_SENSOR_DESCRIPTIONS:
-        entities.append(NtopngSensor(coordinator, description))
-
-    for description in HEALTH_SENSOR_DESCRIPTIONS:
-        entities.append(NtopngSensor(coordinator, description))
-
-    async_add_entities(entities)
+    async_add_entities(NtopngSensor(coordinator, item) for item in SENSOR_DESCRIPTIONS)
 
 
 class NtopngSensor(CoordinatorEntity[NtopngCoordinator], SensorEntity):
@@ -556,7 +550,7 @@ class NtopngSensor(CoordinatorEntity[NtopngCoordinator], SensorEntity):
             name=f"ntopng {self.coordinator.data.interface_name}",
             manufacturer="ntop",
             model="ntopng Network Monitor",
-            sw_version=self.coordinator.data.version,
+            sw_version=None,  # clears the "detected" that older versions stored
             configuration_url=self.coordinator.base_url,
         )
 

@@ -20,7 +20,7 @@ If you discover a security vulnerability, please:
 
 ### API Token Handling
 
-- API tokens are stored in Home Assistant's encrypted storage (HACS mode)
+- **Integration:** Home Assistant stores the API token or password in its configuration folder, unencrypted, and includes it in backups
 - For Docker mode, use environment variables or secrets management
 - Never commit `.env` files with real credentials
 

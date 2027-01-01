@@ -1,6 +1,6 @@
 [project]
 name = "ntopng-ha-bridge"
-version = "2.0.1"
+version = "2.1.0"
 description = "ntopng Network Monitor to Home Assistant Bridge"
 readme = "README.md"
 license = {text = "Apache-2.0"}

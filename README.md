@@ -47,8 +47,8 @@ A bridge that connects [ntopng](https://www.ntop.org/products/traffic-analysis/n
 | Critical Alerts | Error-level alerts | alerts |
 | Warning Alerts | Warning-level alerts | alerts |
 | Alerted Flows | Flows with alerts | flows |
-| Remote Host Anomalies | Remote anomalies detected | anomalies |
-| Local Host Anomalies | Local anomalies detected | anomalies |
+| Remote Host Anomalies | Remote anomalies since ntopng started | anomalies |
+| Local Host Anomalies | Local anomalies since ntopng started | anomalies |
 
 ### TCP Health Sensors
 | Sensor | Description | Unit |
@@ -62,7 +62,7 @@ A bridge that connects [ntopng](https://www.ntop.org/products/traffic-analysis/n
 |--------|-------------|------|
 | Top Protocol | Most common L7 protocol | - |
 | Top Protocol by Traffic | Highest bandwidth protocol | - |
-| Unique Countries | Countries in active flows | countries |
+| Unique Countries | Countries of the active hosts | countries |
 | UDP Flows | Count of UDP flows | flows |
 | TCP Flows | Count of TCP flows | flows |
 
@@ -71,11 +71,14 @@ A bridge that connects [ntopng](https://www.ntop.org/products/traffic-analysis/n
 |--------|-------------|------|
 | Blacklisted Hosts | Hosts on blacklists | hosts |
 | Total Risk Score | Aggregate risk score | - |
+| Blacklisted Servers Contacted | Blacklisted servers that exchanged data with your network in the last hour | hosts |
+
+> Blacklisted Hosts, Total Risk Score and Unique Countries look at up to 1,000 active hosts, those with the highest risk score first. On an internet connection, blacklisted hosts are mostly scanners knocking on the door. For a notification, use Blacklisted Servers Contacted. It looks at up to 100 alerts of the last hour, and is unknown if there are more and none of the 100 is a real contact.
 
 ### System Sensors
 | Sensor | Description | Unit |
 |--------|-------------|------|
-| CPU Load | ntopng host CPU | % |
+| CPU Load | Processor use of the ntopng host | % |
 | Memory Used | Memory usage | MB |
 | Memory Total | Total memory | MB |
 | ntopng Memory | Process memory | MB |
@@ -91,7 +94,7 @@ A bridge that connects [ntopng](https://www.ntop.org/products/traffic-analysis/n
 
 ## Requirements
 
-- ntopng, Community Edition or higher. The integration uses four REST API v2 endpoints and an API token; both are unchanged from ntopng 6.4 through 7.0.
+- ntopng 6.2 or newer, Community Edition or higher
 - Home Assistant 2024.12 or higher (for the integration)
 - **For Docker installation**: MQTT broker (e.g., Mosquitto)
 
@@ -151,12 +154,14 @@ When adding the integration, you'll need:
 | Field | Description |
 |-------|-------------|
 | URL | ntopng server URL (e.g., `https://192.168.1.1:3000`) |
+| Authentication Method | API token (recommended), or username and password |
+| API Token | From ntopng: Settings → Users → Edit User |
 | Username | ntopng username (default: `admin`) |
 | Password | ntopng password |
 | Verify SSL | Enable for trusted certificates (disable for self-signed) |
 | Interface | Select which network interface to monitor |
 
-**Note:** The integration uses HTTP Basic Authentication, which is the standard ntopng API authentication method.
+To change any of this later, open the integration's menu (⋮) and select **Reconfigure**. Your sensors and their history are kept.
 
 ### Docker Bridge Environment Variables
 
@@ -215,7 +220,7 @@ Run a quick test without starting the monitoring loop:
 TEST_MODE=true python3 ntopng-ha-bridge.py
 
 # Or with Docker
-docker run --rm -e NTOPNG_URL=... -e NTOPNG_TOKEN=... -e TEST_MODE=true ntopng-ha-bridge
+docker run --rm -e NTOPNG_URL=... -e NTOPNG_USERNAME=... -e NTOPNG_PASSWORD=... -e TEST_MODE=true ntopng-ha-bridge
 ```
 
 ## Troubleshooting
@@ -223,7 +228,7 @@ docker run --rm -e NTOPNG_URL=... -e NTOPNG_TOKEN=... -e TEST_MODE=true ntopng-h
 ### API Connection Issues
 
 1. Verify ntopng is accessible: `curl -k https://your-ntopng:3000`
-2. Test API token: `curl -k -H "Authorization: Token YOUR_TOKEN" https://your-ntopng:3000/lua/rest/v2/get/ntopng/info.lua`
+2. Test API token: `curl -k -H "Authorization: Token YOUR_TOKEN" https://your-ntopng:3000/lua/rest/v2/get/ntopng/interfaces.lua`
 3. Check interface ID is correct
 
 ### MQTT Connection Issues (Docker mode)

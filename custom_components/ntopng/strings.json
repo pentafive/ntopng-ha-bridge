@@ -45,13 +45,41 @@
           "interface_id": "Network Interface"
         }
       },
-      "reconfigure": {
+      "reconfigure_token": {
         "title": "Reconfigure ntopng",
-        "description": "Update your ntopng connection settings."
+        "description": "Change the ntopng server URL or API token. Your sensors and their history are kept.\n\n{error_detail}",
+        "data": {
+          "url": "ntopng URL",
+          "token": "API Token",
+          "verify_ssl": "Verify SSL certificate"
+        },
+        "data_description": {
+          "url": "The URL of your ntopng server (e.g., https://192.168.1.1:3000)",
+          "token": "Leave empty to keep the current token",
+          "verify_ssl": "Disable for self-signed certificates"
+        }
+      },
+      "reconfigure_basic": {
+        "title": "Reconfigure ntopng",
+        "description": "Change the ntopng server URL or credentials. Your sensors and their history are kept.\n\n{error_detail}",
+        "data": {
+          "url": "ntopng URL",
+          "username": "Username",
+          "password": "Password",
+          "verify_ssl": "Verify SSL certificate"
+        },
+        "data_description": {
+          "url": "The URL of your ntopng server (e.g., https://192.168.1.1:3000)",
+          "username": "ntopng username (default: admin)",
+          "password": "Leave empty to keep the current password",
+          "verify_ssl": "Disable for self-signed certificates"
+        }
       }
     },
     "error": {
-      "cannot_connect": "Failed to connect to ntopng. See logs for details.",
+      "cannot_connect": "Failed to connect to ntopng.",
+      "invalid_auth": "ntopng refused the login. Check the API token, or the username and password.",
+      "url_credentials": "Leave the username and password out of the URL. Choose Username & Password as the authentication method instead.",
       "url_required": "URL is required",
       "invalid_url": "Invalid URL format",
       "invalid_url_scheme": "URL must start with http:// or https://",
@@ -61,8 +89,7 @@
     },
     "abort": {
       "already_configured": "This ntopng interface is already configured",
-      "reconfigure_successful": "Configuration updated successfully",
-      "reconfigure_failed": "Failed to reconfigure - entry not found"
+      "reconfigure_successful": "Configuration updated successfully"
     }
   },
   "options": {
@@ -181,6 +208,9 @@
       },
       "total_risk_score": {
         "name": "Total Risk Score"
+      },
+      "blacklisted_servers_contacted": {
+        "name": "Blacklisted Servers Contacted"
       },
       "api_status": {
         "name": "API Status"

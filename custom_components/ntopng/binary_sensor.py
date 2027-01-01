@@ -59,7 +59,9 @@ BINARY_SENSOR_DESCRIPTIONS: tuple[NtopngBinarySensorEntityDescription, ...] = (
         key="has_blacklisted_hosts",
         translation_key="has_blacklisted_hosts",
         device_class=BinarySensorDeviceClass.PROBLEM,
-        value_fn=lambda data: data.host_aggregates.blacklisted_hosts > 0,
+        value_fn=lambda data: data.host_aggregates.blacklisted_hosts > 0
+        if data.host_aggregates.blacklisted_hosts is not None
+        else None,
         attr_fn=lambda data: {
             "blacklisted_count": data.host_aggregates.blacklisted_hosts,
             "total_hosts_analyzed": data.host_aggregates.total_hosts_analyzed,
@@ -112,7 +114,7 @@ class NtopngBinarySensor(CoordinatorEntity[NtopngCoordinator], BinarySensorEntit
             name=f"ntopng {self.coordinator.data.interface_name}",
             manufacturer="ntop",
             model="ntopng Network Monitor",
-            sw_version=self.coordinator.data.version,
+            sw_version=None,  # clears the "detected" that older versions stored
             configuration_url=self.coordinator.base_url,
         )
 

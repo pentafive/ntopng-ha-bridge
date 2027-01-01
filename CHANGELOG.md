@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-12-31
+
+### Added
+- **Clear message for a refused login** - A wrong token or password is now reported as such, instead of "Failed to connect".
+- **Blacklisted Servers Contacted** - How many blacklisted servers exchanged data with your network in the last hour, with their addresses as an attribute, from up to 100 ntopng alerts. Scans from the internet do not count, so it suits a notification.
+
+### Changed
+- **Flow sensors count all flows** - Top Protocol, Top Protocol by Traffic, UDP Flows and TCP Flows were made from a short list of flows, often 100 or fewer, whose length depended on a setting in the ntopng web interface. They now use ntopng's own totals, which also puts less load on ntopng.
+- **Host sensors look at up to 1,000 hosts** - Blacklisted Hosts, Total Risk Score and Unique Countries used the same short list. On a network with more active hosts, those with the highest risk score are used. Unique Countries now counts the countries of the active hosts instead of the listed flows.
+- Expect a jump in these sensors after the update. The integration now needs ntopng 6.2 or newer for the host sensors.
+- **Passwords and tokens are hidden** - The setup dialogs show dots instead of the text you type.
+- **Reconfigure** - Shows the current settings. Leave the token or password empty to keep it.
+- A URL that contains a username and password is no longer accepted in the dialogs, because the URL is shown on the device page and written to the log.
+
+### Fixed
+- **Speeds were 8 times too low** - Network Throughput, Upload Speed and Download Speed showed ntopng's bytes per second as bits per second. The Docker script did the same. The new values are 8 times higher; recorded history is not changed, and limits in your automations need to be raised.
+- **CPU Load was not a percentage** - It showed the load average with a % sign. It now shows how busy the processors are; the load average is an attribute.
+- **One bad answer no longer makes everything unavailable** - If ntopng answers a request for flows or hosts in an unexpected way, only the sensors made from it are unknown.
+- A request that keeps failing is logged once, not on every poll. API Latency always measures the same request.
+- **False zeros** - When ntopng did not answer a request for flows or hosts, the sensors made from it showed 0, and Has Blacklisted Hosts showed "off", as if all was well. They now show as unknown.
+- **Reconfigure with a new URL made a second set of entities** - The existing entities now stay, with their history. Setting up the same interface twice after such a change is refused.
+- After an error, the setup dialog keeps what you typed, except the token or password.
+- Reconfigure no longer renames an entry you gave your own name.
+
+### Removed
+- The `ntopng_version` and `ntopng_edition` attributes of Connection Status, and the version on the device page. They always said "detected" and "Community", whatever ntopng you run.
+
 ## [2.0.1] - 2026-12-20
 
 ### Fixed

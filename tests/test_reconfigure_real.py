@@ -65,7 +65,7 @@ def server() -> FakeNtopng:
 
     async def test_connection(_flow, _url, _auth_method, **_kwargs):
         await asyncio.sleep(0.01)
-        return True, "ok", [{"ifid": 0, "name": fake.interface_name}]
+        return None, "", [{"ifid": 0, "name": fake.interface_name}]
 
     with (
         patch.object(integration, "async_setup_entry", setup),
@@ -93,7 +93,7 @@ async def _reconfigure(hass: HomeAssistant, entry: MockConfigEntry, token: str):
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"auth_method": AUTH_TOKEN}
     )
-    assert result["step_id"] == "token"
+    assert result["step_id"] == "reconfigure_token"
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_URL: DATA[CONF_URL], CONF_TOKEN: token, CONF_VERIFY_SSL: False}
     )
@@ -120,7 +120,7 @@ async def test_reconfigure_of_a_loaded_entry_sets_up_once(
     assert entry.state is ConfigEntryState.LOADED
     assert entry.data[CONF_TOKEN] == token
     assert server.tokens[-1] == token
-    assert entry.title == f"ntopng - {server.interface_name}"
+    assert entry.title == "ntopng - eth0"  # could be a name the user chose
     assert len(entry.update_listeners) == 1
     await hass.config_entries.async_unload(entry.entry_id)
 

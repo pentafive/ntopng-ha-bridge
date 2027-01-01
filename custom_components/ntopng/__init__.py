@@ -8,6 +8,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 
+from .config_flow import repair_unique_ids
 from .const import DOMAIN
 from .coordinator import NtopngCoordinator
 
@@ -18,6 +19,7 @@ PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.BINARY_SENSOR]
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up ntopng from a config entry."""
+    repair_unique_ids(hass)
     coordinator = NtopngCoordinator(hass, entry)
 
     await coordinator.async_config_entry_first_refresh()

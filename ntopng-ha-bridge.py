@@ -341,7 +341,8 @@ def collect_metrics():
     stats['last_bytes_time'] = current_time
 
     metrics = {
-        'throughput_bps': data.get('throughput_bps', 0),
+        # ntopng calls it bps, but these are bytes per second
+        'throughput_bps': data.get('throughput_bps', 0) * 8,
         'throughput_pps': data.get('throughput_pps', 0),
         'bytes_total': current_bytes,
         'bytes_rate': bytes_rate * 8,  # Convert to bits per second
@@ -551,7 +552,7 @@ def run_test_mode():
         print(f"  Edition: {info.get('pro.release', 'Community')}")
     else:
         print("ntopng API Connection: FAILED")
-        print("  Check NTOPNG_URL and NTOPNG_TOKEN environment variables")
+        print("  Check NTOPNG_URL, NTOPNG_USERNAME and NTOPNG_PASSWORD environment variables")
     print("-" * 35)
 
     # 2. Test MQTT

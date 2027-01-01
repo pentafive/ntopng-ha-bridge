@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import AbortFlow, FlowResultType, InvalidData
+from homeassistant.data_entry_flow import FlowResultType, InvalidData
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.ntopng.config_flow import NtopngConfigFlow
@@ -125,7 +125,7 @@ async def test_reconfigure_reloads_exactly_once(
     flow = _reconfigure_flow(hass, entry, token)
 
     with patch.object(hass.config_entries, "async_schedule_reload") as schedule:
-        result = await flow._async_create_entry(0, "eth0")
+        result = await flow._async_create_entry(0)
         await hass.async_block_till_done()
 
     assert result["type"] is FlowResultType.ABORT
@@ -158,7 +158,7 @@ async def test_setup_registers_the_listener_that_reloads_on_change(hass: HomeAss
 
 
 async def test_first_time_setup_aborts_on_a_duplicate(hass: HomeAssistant) -> None:
-    _entry(hass)  # already configured for this host and interface
+    entry = _entry(hass)  # already configured for this host and interface
     flow = NtopngConfigFlow()
     flow.hass = hass
     flow.flow_id = "test-flow"
@@ -168,6 +168,6 @@ async def test_first_time_setup_aborts_on_a_duplicate(hass: HomeAssistant) -> No
     flow._auth_method = AUTH_TOKEN
     flow._token = "another-token"
 
-    with pytest.raises(AbortFlow) as raised:
-        await flow._async_create_entry(0, "eth0")
-    assert raised.value.reason == "already_configured"
+    with patch.object(flow, "_async_current_entries", return_value=[entry]):
+        result = await flow._async_create_entry(0)
+    assert result["reason"] == "already_configured"

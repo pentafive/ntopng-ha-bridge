@@ -5,9 +5,10 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import timedelta
+from typing import Any
 
 import aiohttp
 from homeassistant.config_entries import ConfigEntry
@@ -16,10 +17,14 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import (
-    API_ACTIVE_FLOWS,
-    API_ACTIVE_HOSTS,
+    ALERT_BLACKLISTED_SERVER,
+    API_FLOW_ALERTS,
+    API_FLOWS_BY_L4,
+    API_FLOWS_BY_L7,
     API_HEALTHY_THRESHOLD,
+    API_HOSTS,
     API_INTERFACE_DATA,
+    API_TRAFFIC_BY_L7,
     CONF_INTERFACE_ID,
     CONF_PASSWORD,
     CONF_SCAN_INTERVAL,
@@ -27,10 +32,13 @@ from .const import (
     CONF_URL,
     CONF_USERNAME,
     CONF_VERIFY_SSL,
+    CONTACTS_WINDOW,
     DEFAULT_INTERFACE_ID,
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_VERIFY_SSL,
     DOMAIN,
+    MAX_ALERTS,
+    MAX_ROWS,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -64,29 +72,28 @@ class TcpStats:
 
 @dataclass
 class FlowAggregates:
-    """Aggregated data from active flows."""
+    """Totals over all active flows. None is a value that could not be read."""
 
-    top_l7_protocol: str = "Unknown"
-    top_l7_protocol_flows: int = 0
-    top_l7_protocol_by_bytes: str = "Unknown"
-    top_l7_protocol_bytes: int = 0
-    unique_countries: int = 0
-    countries_list: list[str] = field(default_factory=list)
-    udp_flows: int = 0
-    tcp_flows: int = 0
-    icmp_flows: int = 0
-    other_l4_flows: int = 0
-    total_flows_analyzed: int = 0
+    top_l7_protocol: str | None = None
+    top_l7_protocol_flows: int | None = None
+    top_l7_protocol_by_bytes: str | None = None
+    top_l7_protocol_bytes: int | None = None
+    udp_flows: int | None = None
+    tcp_flows: int | None = None
+    total_flows_analyzed: int | None = None
 
 
 @dataclass
 class HostAggregates:
-    """Aggregated data from active hosts."""
+    """Totals over the active hosts. None is a value that could not be read."""
 
-    blacklisted_hosts: int = 0
-    total_risk_score: int = 0
-    hosts_with_alerts: int = 0
-    total_hosts_analyzed: int = 0
+    blacklisted_hosts: int | None = None
+    total_risk_score: int | None = None
+    hosts_with_alerts: int | None = None
+    total_hosts_analyzed: int | None = None
+    unique_countries: int | None = None
+    countries_list: list[str] | None = None
+    contacted_blacklisted: list[str] | None = None
 
 
 @dataclass
@@ -140,14 +147,11 @@ class NtopngData:
 
     # System stats
     cpu_load: float = 0.0
+    cpu_usage: float | None = None
     mem_used_kb: int = 0
     mem_total_kb: int = 0
     mem_ntopng_resident_kb: int = 0
     mem_ntopng_virtual_kb: int = 0
-
-    # ntopng info
-    version: str = "unknown"
-    edition: str = "Community"
 
     # Connection state
     connected: bool = False
@@ -163,6 +167,78 @@ class NtopngData:
 
     # Aggregated host data
     host_aggregates: HostAggregates = field(default_factory=HostAggregates)
+
+
+def _rows(answer: Any) -> list[dict[str, Any]]:
+    """Return the rows of an answer. ntopng sends an empty list as [] or {}."""
+    if isinstance(answer, list):
+        return answer
+    if answer == {}:
+        return []
+    raise TypeError(f"no list but {type(answer).__name__}")
+
+
+def _read_flows_by_l4(answer: Any) -> dict[str, Any]:
+    counts = {int(row["id"]): int(row["count"]) for row in _rows(answer)}
+    return {
+        "tcp_flows": counts.get(6, 0),
+        "udp_flows": counts.get(17, 0),
+        "total_flows_analyzed": sum(counts.values()),
+    }
+
+
+def _read_flows_by_l7(answer: Any) -> dict[str, Any]:
+    if not (rows := _rows(answer)):
+        return {}
+    top = max(rows, key=lambda row: row["count"])
+    return {"top_l7_protocol": top["name"], "top_l7_protocol_flows": top["count"]}
+
+
+def _read_traffic_by_l7(answer: Any) -> dict[str, Any]:
+    if not (rows := _rows(answer)):
+        return {}
+    top = max(rows, key=lambda row: row["tot_traffic"])
+    return {
+        "top_l7_protocol_by_bytes": top["application"]["label"],
+        "top_l7_protocol_bytes": top["tot_traffic"],
+    }
+
+
+def _read_hosts(answer: Any) -> dict[str, Any]:
+    rows = _rows(answer)
+    countries = {row["host"].get("country") for row in rows} - {None, ""}
+    return {
+        "blacklisted_hosts": sum(bool(row["host"].get("is_blacklisted")) for row in rows),
+        "total_risk_score": sum(row.get("score") or 0 for row in rows),
+        "hosts_with_alerts": sum((row.get("alerts") or 0) > 0 for row in rows),
+        "total_hosts_analyzed": len(rows),
+        "unique_countries": len(countries),
+        "countries_list": sorted(countries),
+    }
+
+
+def _read_contacts(answer: Any) -> dict[str, Any]:
+    """Return the blacklisted servers that data was exchanged with.
+
+    On an internet connection ntopng also raises this alert for scans it saw in
+    the wrong direction. Those carry data one way only.
+    """
+    rows = _rows(answer["records"] if answer and isinstance(answer, dict) else answer)
+    contacted = {
+        row["flow"]["srv_ip"]["ip"]
+        for row in rows
+        if row["total_bytes"]["bytes_sent"] and row["total_bytes"]["bytes_rcvd"]
+    }
+    if not contacted and len(rows) >= MAX_ALERTS:
+        return {}  # there are more alerts, so "none" would be a guess
+    return {"contacted_blacklisted": sorted(contacted)}
+
+
+def _cpu_usage(states: dict[str, float]) -> float | None:
+    """Return how busy the processors are, in percent."""
+    if "idle" not in states:
+        return None
+    return max(0.0, 100 - states["idle"] - states.get("iowait", 0))
 
 
 class NtopngCoordinator(DataUpdateCoordinator[NtopngData]):
@@ -191,10 +267,9 @@ class NtopngCoordinator(DataUpdateCoordinator[NtopngData]):
         self._username = entry.data.get(CONF_USERNAME, "")
         self._password = entry.data.get(CONF_PASSWORD, "")
 
+        self._failing: set[str] = set()
         self._health = HealthMetrics()
         self._startup_time = time.time()
-        self._ntopng_version: str | None = None
-        self._ntopng_edition: str | None = None
 
         self.data = NtopngData(interface_id=self._interface_id)
 
@@ -208,7 +283,18 @@ class NtopngCoordinator(DataUpdateCoordinator[NtopngData]):
         """Return the ntopng base URL."""
         return self._url
 
-    async def _async_api_request(self, endpoint: str, params: dict | None = None) -> dict | None:
+    def _request_failed(self, endpoint: str, problem: str) -> None:
+        """Log a failure once, not again on every poll until it works."""
+        level = logging.DEBUG if endpoint in self._failing else logging.ERROR
+        self._failing.add(endpoint)
+        _LOGGER.log(level, "ntopng request %s failed: %s", endpoint, problem)
+
+    def _request_worked(self, endpoint: str) -> None:
+        if endpoint in self._failing:
+            self._failing.discard(endpoint)
+            _LOGGER.info("ntopng request %s works again", endpoint)
+
+    async def _async_api_request(self, endpoint: str, params: dict | None = None) -> Any:
         """Make an async API request to ntopng."""
         url = f"{self._url}{endpoint}"
         if params:
@@ -233,11 +319,12 @@ class NtopngCoordinator(DataUpdateCoordinator[NtopngData]):
                 async with session.get(
                     url, auth=auth, headers=headers if headers else None
                 ) as response:
-                    latency_ms = (time.time() - start_time) * 1000
-                    self._health.api_latency_ms = latency_ms
+                    if endpoint == API_INTERFACE_DATA:
+                        # the same request every time, so the values compare
+                        self._health.api_latency_ms = (time.time() - start_time) * 1000
 
                     if response.status != 200:
-                        _LOGGER.error("ntopng API error: HTTP %s", response.status)
+                        self._request_failed(endpoint, f"HTTP {response.status}")
                         return None
 
                     data = await response.json()
@@ -246,135 +333,83 @@ class NtopngCoordinator(DataUpdateCoordinator[NtopngData]):
                     rc = data.get("rc", -1)
                     if rc != 0:
                         rc_str = data.get("rc_str", "Unknown error")
-                        _LOGGER.error("ntopng API error: rc=%s: %s", rc, rc_str)
+                        self._request_failed(endpoint, f"rc={rc}: {rc_str}")
                         return None
 
-                    return data.get("rsp", {})
-
         except TimeoutError:
-            _LOGGER.error("ntopng API timeout: %s", url)
-            return None
-        except aiohttp.ClientError as err:
-            _LOGGER.error("ntopng API connection error: %s", err)
+            self._request_failed(endpoint, "timeout")
             return None
         except Exception as err:
-            _LOGGER.error("ntopng API error: %s", err)
+            self._request_failed(endpoint, str(err) or type(err).__name__)
             return None
 
-    async def _async_fetch_ntopng_info(self) -> None:
-        """Fetch ntopng version info (cached).
+        return data.get("rsp", {})
 
-        Note: The /ntopng/info.lua endpoint doesn't exist in newer ntopng versions.
-        We get basic info from the first successful API call instead.
+    async def _async_read(
+        self, endpoint: str, params: dict[str, str], read: Callable[[Any], dict[str, Any]]
+    ) -> dict[str, Any]:
+        """Make a secondary request and read its answer.
+
+        Returns nothing when that fails: the sensors made from it are unknown
+        then, and all others keep working.
         """
-        if self._ntopng_version is not None:
-            return
-
-        # Version info will be populated on first successful data fetch
-        # For now, mark as detected
-        self._ntopng_version = "detected"
-        self._ntopng_edition = "Community"
-        _LOGGER.info("Connected to ntopng at %s", self._url)
+        answer = await self._async_api_request(
+            endpoint, {"ifid": str(self._interface_id), **params}
+        )
+        if answer is None:
+            return {}
+        try:
+            values = read(answer)
+        except (AttributeError, KeyError, TypeError, ValueError) as err:
+            self._request_failed(endpoint, f"unexpected answer: {err!r}")
+            return {}
+        self._request_worked(endpoint)
+        return values
 
     async def _async_fetch_flow_aggregates(self) -> FlowAggregates:
-        """Fetch and aggregate active flow data."""
-        aggregates = FlowAggregates()
-
-        params = {"ifid": str(self._interface_id)}
-        data = await self._async_api_request(API_ACTIVE_FLOWS, params)
-
-        if not data:
-            return aggregates
-
-        flows = data.get("data", [])
-        if not flows:
-            return aggregates
-
-        aggregates.total_flows_analyzed = len(flows)
-
-        # Count protocols and bytes
-        l7_counts: Counter[str] = Counter()
-        l7_bytes: Counter[str] = Counter()
-        l4_counts: Counter[str] = Counter()
-        countries: set[str] = set()
-
-        for flow in flows:
-            proto = flow.get("protocol", {})
-            l7 = proto.get("l7", "Unknown")
-            l4 = proto.get("l4", "Unknown")
-            flow_bytes = flow.get("bytes", 0)
-
-            l7_counts[l7] += 1
-            l7_bytes[l7] += flow_bytes
-            l4_counts[l4] += 1
-
-            # Collect countries from client and server
-            client = flow.get("client", {})
-            server = flow.get("server", {})
-            if client.get("country"):
-                countries.add(client["country"])
-            if server.get("country"):
-                countries.add(server["country"])
-
-        # Top L7 protocol by flow count
-        if l7_counts:
-            top_proto, top_count = l7_counts.most_common(1)[0]
-            aggregates.top_l7_protocol = top_proto
-            aggregates.top_l7_protocol_flows = top_count
-
-        # Top L7 protocol by bytes
-        if l7_bytes:
-            top_proto_bytes, top_bytes = l7_bytes.most_common(1)[0]
-            aggregates.top_l7_protocol_by_bytes = top_proto_bytes
-            aggregates.top_l7_protocol_bytes = top_bytes
-
-        # L4 breakdown
-        aggregates.udp_flows = l4_counts.get("UDP", 0)
-        aggregates.tcp_flows = l4_counts.get("TCP", 0)
-        aggregates.icmp_flows = l4_counts.get("ICMP", 0)
-        aggregates.other_l4_flows = sum(
-            c for proto, c in l4_counts.items() if proto not in ("UDP", "TCP", "ICMP")
+        """Fetch the totals over all active flows."""
+        return FlowAggregates(
+            **await self._async_read(API_FLOWS_BY_L4, {}, _read_flows_by_l4),
+            **await self._async_read(API_FLOWS_BY_L7, {}, _read_flows_by_l7),
+            **await self._async_read(
+                API_TRAFFIC_BY_L7,
+                {
+                    "aggregation_criteria": "application_protocol",
+                    "start": "0",
+                    "length": str(MAX_ROWS),
+                },
+                _read_traffic_by_l7,
+            ),
         )
 
-        # Countries
-        aggregates.unique_countries = len(countries)
-        aggregates.countries_list = sorted(countries)
-
-        return aggregates
-
     async def _async_fetch_host_aggregates(self) -> HostAggregates:
-        """Fetch and aggregate active host data."""
-        aggregates = HostAggregates()
-
-        params = {"ifid": str(self._interface_id)}
-        data = await self._async_api_request(API_ACTIVE_HOSTS, params)
-
-        if not data:
-            return aggregates
-
-        hosts = data.get("data", [])
-        if not hosts:
-            return aggregates
-
-        aggregates.total_hosts_analyzed = len(hosts)
-
-        for host in hosts:
-            # Count blacklisted hosts
-            if host.get("is_blacklisted"):
-                aggregates.blacklisted_hosts += 1
-
-            # Sum risk scores
-            score = host.get("score", {})
-            if isinstance(score, dict):
-                aggregates.total_risk_score += score.get("total", 0)
-            elif isinstance(score, int):
-                aggregates.total_risk_score += score
-
-            # Count hosts with alerts
-            if host.get("num_alerts", 0) > 0:
-                aggregates.hosts_with_alerts += 1
-
-        return aggregates
+        """Fetch the active hosts and the blacklisted servers contacted lately."""
+        now = int(time.time())
+        return HostAggregates(
+            # those with the highest score first
+            **await self._async_read(
+                API_HOSTS,
+                {
+                    "start": "0",
+                    "length": str(MAX_ROWS),
+                    "sort": "score",
+                    "order": "desc",
+                },
+                _read_hosts,
+            ),
+            **await self._async_read(
+                API_FLOW_ALERTS,
+                {
+                    "status": "historical",
+                    "epoch_begin": str(now - CONTACTS_WINDOW),
+                    "epoch_end": str(now),
+                    "alert_id": f"{ALERT_BLACKLISTED_SERVER};eq",
+                    "start": "0",
+                    "length": str(MAX_ALERTS),
+                },
+                _read_contacts,
+            ),
+        )
 
     def _calculate_health_metrics(self, success: bool, error_msg: str = "") -> HealthMetrics:
         """Calculate current health metrics."""
@@ -417,9 +452,6 @@ class NtopngCoordinator(DataUpdateCoordinator[NtopngData]):
 
     async def _async_update_data(self) -> NtopngData:
         """Fetch data from ntopng."""
-        # Fetch ntopng info on first run
-        await self._async_fetch_ntopng_info()
-
         # Fetch interface data (primary)
         params = {"ifid": str(self._interface_id)}
         data = await self._async_api_request(API_INTERFACE_DATA, params)
@@ -429,6 +461,7 @@ class NtopngCoordinator(DataUpdateCoordinator[NtopngData]):
             raise UpdateFailed("Failed to fetch interface data from ntopng")
 
         # Success - update health
+        self._request_worked(API_INTERFACE_DATA)
         health = self._calculate_health_metrics(True)
 
         # Extract system stats
@@ -447,10 +480,10 @@ class NtopngCoordinator(DataUpdateCoordinator[NtopngData]):
         upload = throughput.get("upload", {})
         download = throughput.get("download", {})
 
-        # Fetch flow aggregates (secondary API call)
+        # Fetch flow aggregates (secondary API calls)
         flow_aggregates = await self._async_fetch_flow_aggregates()
 
-        # Fetch host aggregates (tertiary API call)
+        # Fetch host aggregates (secondary API call)
         host_aggregates = await self._async_fetch_host_aggregates()
 
         return NtopngData(
@@ -460,11 +493,12 @@ class NtopngCoordinator(DataUpdateCoordinator[NtopngData]):
             uptime_sec=data.get("uptime_sec", 0),
             speed_mbps=data.get("speed", 0),
             # Throughput
-            throughput_bps=data.get("throughput_bps", 0.0),
+            # ntopng calls it bps, but these are bytes per second
+            throughput_bps=data.get("throughput_bps", 0.0) * 8,
             throughput_pps=data.get("throughput_pps", 0.0),
-            throughput_upload_bps=upload.get("bps", 0.0),
+            throughput_upload_bps=upload.get("bps", 0.0) * 8,
             throughput_upload_pps=upload.get("pps", 0.0),
-            throughput_download_bps=download.get("bps", 0.0),
+            throughput_download_bps=download.get("bps", 0.0) * 8,
             throughput_download_pps=download.get("pps", 0.0),
             # Traffic volume
             bytes_total=data.get("bytes", 0),
@@ -494,13 +528,11 @@ class NtopngCoordinator(DataUpdateCoordinator[NtopngData]):
             tcp_stats=tcp_stats,
             # System stats
             cpu_load=sys_stats.get("cpu_load", 0.0),
+            cpu_usage=_cpu_usage(sys_stats.get("cpu_states") or {}),
             mem_used_kb=sys_stats.get("mem_used", 0),
             mem_total_kb=sys_stats.get("mem_total", 0),
             mem_ntopng_resident_kb=sys_stats.get("mem_ntopng_resident", 0),
             mem_ntopng_virtual_kb=sys_stats.get("mem_ntopng_virtual", 0),
-            # ntopng info
-            version=self._ntopng_version or "unknown",
-            edition=self._ntopng_edition or "Community",
             # State
             connected=True,
             health=health,
